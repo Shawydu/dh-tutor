@@ -67,8 +67,8 @@ def world(tmp_path: Path) -> World:
     cited, fresh = src("https://e.com/cited"), src("https://e.com/fresh")
     claim = store.claims.add(topic.id, "Commits are atomic", [cited])
     run = store.probe_runs.create([topic.id], at=NOW)
-    item = store.agenda.replace_items(topic.id, ["Commit protocol"])[0]
-    other_item = store.agenda.replace_items(other.id, ["Elsewhere facet"])[0]
+    item = store.agenda.replace_items(topic.id, [("Commit protocol", ["concept"])])[0]
+    other_item = store.agenda.replace_items(other.id, [("Elsewhere facet", ["concept"])])[0]
     return World(
         paths, store, run.id, topic.id, q.id, claim.id, cited, fresh, oq.id, item.id, other_item.id
     )

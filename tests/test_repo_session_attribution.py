@@ -25,7 +25,9 @@ def test_every_writer_stores_the_session_id(store: Store) -> None:
     charter = store.charters.write(
         topic_id, core_questions=["q"], in_scope=[], parked=[], done_when="d", session_id=sid
     )
-    items = store.agenda.replace_items(topic_id, ["a", "b"], session_id=sid)
+    items = store.agenda.replace_items(
+        topic_id, [("a", ["concept"]), ("b", ["concept"])], session_id=sid
+    )
     source = store.sources.register(
         url="https://e.com/a", kind="docs", tier=1, seen_at=AT, session_id=sid
     )
@@ -52,7 +54,7 @@ def test_mark_done_records_the_session_and_register_keeps_the_first(store: Store
     """mark_done records the session; a repeat register keeps the first session."""
     topic_id, first = _topic_and_session(store)
     second = store.sessions.start(topic_id, at=AT).id
-    item = store.agenda.replace_items(topic_id, ["a"], session_id=first)[0]
+    item = store.agenda.replace_items(topic_id, [("a", ["concept"])], session_id=first)[0]
     assert store.agenda.mark_done(item.id, session_id=second).session_id == second
     assert store.agenda.mark_done(item.id).session_id == second  # no session given: keeps the last
     one = store.sources.register(
@@ -70,7 +72,7 @@ CASES: list[Call] = [
     lambda s, t, src: s.charters.write(
         t, core_questions=[], in_scope=[], parked=[], done_when="d", session_id=new_id()
     ),
-    lambda s, t, src: s.agenda.replace_items(t, ["a"], session_id=new_id()),
+    lambda s, t, src: s.agenda.replace_items(t, [("a", ["concept"])], session_id=new_id()),
     lambda s, t, src: s.sources.register(
         url="https://e.com/b", kind="docs", tier=1, seen_at=AT, session_id=new_id()
     ),

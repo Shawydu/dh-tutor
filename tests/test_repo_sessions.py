@@ -22,7 +22,7 @@ T0 = datetime(2026, 1, 1, tzinfo=UTC)
 def test_start_bookmark_end(store: Store, frozen_clock: object) -> None:
     """A session starts, takes a bookmark and ends with a summary."""
     topic = store.topics.create("T")
-    (item,) = store.agenda.replace_items(topic.id, ["facet"])
+    (item,) = store.agenda.replace_items(topic.id, [("facet", ["concept"])])
     question = store.questions.add(topic.id, QuestionAsker.USER, "raw", "clean")
     session = store.sessions.start(topic.id, at=clock.now())
     assert session.started_at == datetime(2026, 1, 1, 12, tzinfo=UTC)

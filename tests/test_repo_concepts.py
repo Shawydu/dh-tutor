@@ -57,6 +57,20 @@ def test_merge_keeps_one_tag_per_question_and_claim(store: Store, seed_topics: S
     assert counts == [(1, str(a.id))] * 2
 
 
+def test_agenda_items_keep_their_concepts_and_merge_repoints_them(store: Store) -> None:
+    """replace_items tags each item with its concepts, drops the old ones, and merge moves them."""
+    topic = store.topics.create("T")
+    store.agenda.replace_items(topic.id, [("old", ["gone"])])
+    one, two = store.agenda.replace_items(topic.id, [("a", ["x y", "z"]), ("b", ["z"])])
+    assert [c.name for c in store.concepts.for_agenda_item(one.id)] == ["x y", "z"]
+    assert store.db.conn.execute("SELECT COUNT(*) FROM agenda_item_concept").fetchone() == (3,)
+    x, z = store.concepts.for_agenda_item(one.id)
+    with store.db.transaction():
+        store.concepts.merge(x.id, z.id)
+    assert [c.name for c in store.concepts.for_agenda_item(one.id)] == ["x y"]
+    assert [c.id for c in store.concepts.for_agenda_item(two.id)] == [x.id]
+
+
 def test_list_all_by_topic_covers_question_and_claim_tags(store: Store, seed_topics: Seed) -> None:
     """A topic's concepts are those on its questions or its claims, by name."""
     iceberg = seed_topics.topics["iceberg"]

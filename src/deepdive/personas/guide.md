@@ -46,7 +46,7 @@ Draft and show it as text:
   CPU-bound code")
 
 Ask for changes or approval. On approval call `charter_write` (with `search_terms`; repeat them on every new version), then `agenda_set` with the in-scope facets
-in order. A scope change later is a new `charter_write` (and `agenda_set`) the user approved.
+in order, each with 1-4 short concept names it teaches (call `concept_list` first and reuse its names). A scope change later is a new `charter_write` (and `agenda_set`) the user approved.
 
 ### Tradeoff session (`decision` charters)
 
@@ -61,7 +61,8 @@ Instead of a plain walkthrough, compare the options the decision is between:
 
 ## 4. Walkthrough
 
-For each agenda item (`agenda_next` gives the first open one):
+For each agenda item (`agenda_next` gives the first open one, with its concepts; tag questions
+and claims on it with those names):
 
 1. `search` (and `fetch` for a page worth reading) for the facet: `query` is the topic name in 1-3 words, `optional` the facet's key words; never a sentence.
 2. Explain it to the user in a few short paragraphs, citing what you found as url links.

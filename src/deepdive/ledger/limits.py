@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 QUERY_MAX = 60  # a search's required words: a few keywords, never a sentence
 TITLE_MAX = 200  # topic titles, agenda facets, core questions and other one-line items
@@ -45,3 +45,14 @@ Concepts = Annotated[list[ConceptName], Field(max_length=CONCEPTS_MAX)]
 Doi = Annotated[str, Field(min_length=1, max_length=DOI_MAX)]
 SearchTerms = Annotated[list[Kind], Field(max_length=2)]  # a charter: the words a query needs
 Keywords = Annotated[list[Kind], Field(max_length=8)]  # optional search words, 64 chars each
+ItemConcepts = Annotated[list[ConceptName], Field(min_length=1, max_length=CONCEPTS_MAX)]
+
+
+class AgendaFacet(BaseModel):
+    """One agenda item: a facet and the concepts it teaches."""
+
+    facet: Title
+    concepts: ItemConcepts
+
+
+AgendaFacets = Annotated[list[AgendaFacet], Field(min_length=1, max_length=LIST_MAX)]

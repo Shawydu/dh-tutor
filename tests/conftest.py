@@ -60,7 +60,7 @@ def _load(store: Store, path: Path, seed: Seed) -> None:
     topic = store.topics.create(data["title"], status=TopicStatus(data["status"]))
     seed.topics[path.stem] = topic.id
     store.charters.write(topic.id, **data["charter"])
-    store.agenda.replace_items(topic.id, data["agenda"])
+    store.agenda.replace_items(topic.id, [(f, []) for f in data["agenda"]])
     local_sources: dict[str, UUID] = {}
     for key, src in data["sources"].items():
         source = store.sources.register(**src, seen_at=datetime(2026, 1, 1, tzinfo=UTC))

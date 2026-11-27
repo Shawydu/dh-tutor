@@ -54,6 +54,7 @@ DESIGN_TABLES = {
     "concept_alias",  # 0010
     "claim_concept",  # 0010
     "session_fetched_url",  # 0016
+    "agenda_item_concept",  # 0017
 }
 # every column that holds a closed set of values, and the lookup table it references
 ENUM_COLUMNS = [
@@ -151,6 +152,7 @@ def test_migrate_twice_is_a_no_op(tmp_path: Path) -> None:
             "0014_charter_decision",
             "0015_session_searches_used",
             "0016_session_fetched_url",
+            "0017_agenda_item_concept",
         ]
         assert db.migrate() == []
         assert db.conn.execute("SELECT version, name FROM schema_migrations").fetchall() == [
@@ -170,6 +172,7 @@ def test_migrate_twice_is_a_no_op(tmp_path: Path) -> None:
             (14, "0014_charter_decision"),
             (15, "0015_session_searches_used"),
             (16, "0016_session_fetched_url"),
+            (17, "0017_agenda_item_concept"),
         ]
 
 

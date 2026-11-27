@@ -11,7 +11,9 @@ from deepdive.store.repos import Store
 def test_replace_items_orders_them_and_next_open_follows_done(store: Store) -> None:
     """replace_items numbers facets in order and next_open skips done items."""
     topic = store.topics.create("T")
-    items = store.agenda.replace_items(topic.id, ["gil", "io", "cpu"])
+    items = store.agenda.replace_items(
+        topic.id, [("gil", ["concept"]), ("io", ["concept"]), ("cpu", ["concept"])]
+    )
     assert [(i.facet, i.order, i.status) for i in items] == [
         ("gil", 1, "open"),
         ("io", 2, "open"),
@@ -33,9 +35,9 @@ def test_replace_items_swaps_the_whole_agenda_for_one_topic_only(store: Store) -
     """replace_items swaps one topic's agenda and leaves other topics alone."""
     one = store.topics.create("One")
     two = store.topics.create("Two")
-    store.agenda.replace_items(one.id, ["a", "b"])
-    store.agenda.replace_items(two.id, ["x"])
-    new = store.agenda.replace_items(one.id, ["c"])
+    store.agenda.replace_items(one.id, [("a", ["concept"]), ("b", ["concept"])])
+    store.agenda.replace_items(two.id, [("x", ["concept"])])
+    new = store.agenda.replace_items(one.id, [("c", ["concept"])])
     assert [i.facet for i in new] == ["c"]
     assert [i.facet for i in store.agenda.list_items(two.id)] == ["x"]
     assert store.agenda.replace_items(one.id, []) == []
@@ -44,16 +46,16 @@ def test_replace_items_swaps_the_whole_agenda_for_one_topic_only(store: Store) -
 def test_failed_replace_leaves_the_old_agenda(store: Store) -> None:
     """A replace that fails midway keeps the previous agenda."""
     topic = store.topics.create("T")
-    store.agenda.replace_items(topic.id, ["keep"])
+    store.agenda.replace_items(topic.id, [("keep", ["concept"])])
     with pytest.raises(sqlite3.IntegrityError):
-        store.agenda.replace_items(topic.id, ["new", None])  # type: ignore[list-item]  # NOT NULL fails after the delete
+        store.agenda.replace_items(topic.id, [("new", ["n"]), (None, [])])  # type: ignore[list-item]  # NOT NULL fails after the delete
     assert [i.facet for i in store.agenda.list_items(topic.id)] == ["keep"]
 
 
 type Call = Callable[[Store], object]
 
 CASES: list[tuple[type[Exception], Call]] = [
-    (TopicNotFoundError, lambda s: s.agenda.replace_items(new_id(), ["x"])),
+    (TopicNotFoundError, lambda s: s.agenda.replace_items(new_id(), [("x", [])])),
     (AgendaItemNotFoundError, lambda s: s.agenda.mark_done(new_id())),
 ]
 

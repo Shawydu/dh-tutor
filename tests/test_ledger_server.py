@@ -101,9 +101,18 @@ def test_round_trip(ledger: Ledger) -> None:
     assert (charter["version"], charter["session_id"]) == (1, sid)
     assert ledger.call("charter_get", topic_id=tid)["done_when"] == "can explain it"
 
-    items = ledger.call("agenda_set", session_id=sid, topic_id=tid, facets=["what", "why"])["items"]
+    items = ledger.call(
+        "agenda_set",
+        session_id=sid,
+        topic_id=tid,
+        items=[
+            {"facet": "what", "concepts": ["concept"]},
+            {"facet": "why", "concepts": ["concept"]},
+        ],
+    )["items"]
     assert [i["facet"] for i in items] == ["what", "why"]
-    assert ledger.call("agenda_next", topic_id=tid)["item"]["facet"] == "what"
+    first = ledger.call("agenda_next", topic_id=tid)["item"]
+    assert (first["facet"], first["concepts"]) == ("what", ["concept"])
     ledger.call("agenda_done", session_id=sid, item_id=items[0]["id"])
     assert ledger.call("agenda_next", topic_id=tid)["item"]["facet"] == "why"
 
@@ -269,13 +278,15 @@ def test_every_write_tool_checks_session_id_and_writes_nothing(ledger: Ledger) -
     claim = ledger.call(
         "claim_add", session_id=sid, topic_id=tid, text="x", source_ids=[source["id"]]
     )["claim"]
-    item = ledger.call("agenda_set", session_id=sid, topic_id=tid, facets=["a"])["items"][0]
+    item = ledger.call(
+        "agenda_set", session_id=sid, topic_id=tid, items=[{"facet": "a", "concepts": ["concept"]}]
+    )["items"][0]
     before = {t: ledger.count(t) for t in ("charter", "agenda_item", "source", "claim", "evidence")}
     bad = MISSING
     calls: dict[str, dict[str, Any]] = {
         "charter_write": {"topic_id": tid, "core_questions": [], "in_scope": [], "parked": [],
                           "done_when": "d"},
-        "agenda_set": {"topic_id": tid, "facets": ["b"]},
+        "agenda_set": {"topic_id": tid, "items": [{"facet": "b", "concepts": ["c"]}]},
         "agenda_done": {"item_id": item["id"]},
         "source_register": {"url": "https://github.com/e/new", "kind": "docs", "tier": 1},
         "claim_add": {"topic_id": tid, "text": "y", "source_ids": [source["id"]]},
@@ -378,7 +389,15 @@ def test_map_get_returns_charter_agenda_progress_and_claims(ledger: Ledger) -> N
         "charter_write", session_id=sid, topic_id=tid, core_questions=["Why GIL?"],
         in_scope=["GIL", "asyncio"], parked=[], done_when="explain asyncio vs CPU-bound",
     )  # fmt: skip
-    items = ledger.call("agenda_set", session_id=sid, topic_id=tid, facets=["GIL", "asyncio"])
+    items = ledger.call(
+        "agenda_set",
+        session_id=sid,
+        topic_id=tid,
+        items=[
+            {"facet": "GIL", "concepts": ["concept"]},
+            {"facet": "asyncio", "concepts": ["concept"]},
+        ],
+    )
     ledger.call("agenda_done", session_id=sid, item_id=items["items"][0]["id"])
     src = ledger.call(
         "source_register", session_id=sid, url="https://github.com/e/a", kind="docs", tier=1
@@ -443,7 +462,16 @@ def test_resume_brief_orders_sections_and_resumes_at_the_bookmarked_item(ledger:
     ]
     assert fresh["next_agenda_item"] is None
     assert fresh["where_we_left_off"]["summary"] is None
-    items = ledger.call("agenda_set", session_id=sid, topic_id=tid, facets=["A", "B", "C"])["items"]
+    items = ledger.call(
+        "agenda_set",
+        session_id=sid,
+        topic_id=tid,
+        items=[
+            {"facet": "A", "concepts": ["concept"]},
+            {"facet": "B", "concepts": ["concept"]},
+            {"facet": "C", "concepts": ["concept"]},
+        ],
+    )["items"]
     ledger.call("agenda_done", session_id=sid, item_id=items[0]["id"])
     ledger.call("session_bookmark", session_id=sid, agenda_item_id=items[2]["id"], note="at C")
     ledger.call("session_end", session_id=sid, summary="Covered A.")
@@ -481,7 +509,12 @@ def test_child_topic_round_trip_bookmarks_parent_and_returns_to_it(ledger: Ledge
         "charter_write", session_id=sid, topic_id=tid, core_questions=["why"], in_scope=["a", "b"],
         parked=[], done_when="explain asyncio", driver="interview",
     )  # fmt: skip
-    items = ledger.call("agenda_set", session_id=sid, topic_id=tid, facets=["a", "b"])["items"]
+    items = ledger.call(
+        "agenda_set",
+        session_id=sid,
+        topic_id=tid,
+        items=[{"facet": "a", "concepts": ["concept"]}, {"facet": "b", "concepts": ["concept"]}],
+    )["items"]
     q = ledger.call(
         "question_record",
         session_id=sid,
@@ -545,7 +578,12 @@ def test_topic_recap_returns_every_section_in_order(ledger: Ledger) -> None:
         "charter_write", session_id=sid, topic_id=tid, core_questions=["why?"],
         in_scope=["a"], parked=["b"], done_when="can explain",
     )  # fmt: skip
-    ledger.call("agenda_set", session_id=sid, topic_id=tid, facets=["what"])
+    ledger.call(
+        "agenda_set",
+        session_id=sid,
+        topic_id=tid,
+        items=[{"facet": "what", "concepts": ["concept"]}],
+    )
     src = ledger.call(
         "source_register", session_id=sid, url="https://github.com/o/a", kind="docs", tier=1
     )
@@ -601,7 +639,12 @@ def _chartered(ledger: Ledger, facets: list[str]) -> tuple[str, str, list[dict[s
         "charter_write", session_id=sid, topic_id=tid, core_questions=["why"], in_scope=facets,
         parked=[], done_when="d",
     )  # fmt: skip
-    items = ledger.call("agenda_set", session_id=sid, topic_id=tid, facets=facets)["items"]
+    items = ledger.call(
+        "agenda_set",
+        session_id=sid,
+        topic_id=tid,
+        items=[{"facet": f, "concepts": ["concept"]} for f in facets],
+    )["items"]
     return tid, sid, items
 
 

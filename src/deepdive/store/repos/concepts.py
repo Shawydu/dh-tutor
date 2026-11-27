@@ -24,8 +24,8 @@ def concept_name(name: str) -> str:
 
 
 class ConceptRepo(IdRepo[Concept]):
-    """Concepts, their aliases and their tags on questions and claims. Writes run in the caller's
-    transaction."""
+    """Concepts, their aliases and their tags on questions, claims and agenda items. Writes run in
+    the caller's transaction."""
 
     table = "concept"
     model = Concept
@@ -69,6 +69,22 @@ class ConceptRepo(IdRepo[Concept]):
         )
         return concepts
 
+    def tag_agenda_item(self, item_id: UUID, names: Sequence[str]) -> list[Concept]:
+        concepts = self.ensure(names)
+        self.conn.executemany(
+            "INSERT OR IGNORE INTO agenda_item_concept (agenda_item_id, concept_id) VALUES (?, ?)",
+            [(item_id, c.id) for c in concepts],
+        )
+        return concepts
+
+    def for_agenda_item(self, item_id: UUID) -> list[Concept]:
+        """The agenda item's concepts, by name."""
+        return self._many(
+            "WHERE id IN (SELECT concept_id FROM agenda_item_concept WHERE agenda_item_id = ?)"
+            " ORDER BY name",
+            (item_id,),
+        )
+
     def for_question(self, question_id: UUID) -> list[Concept]:
         """The question's concept tags, by name."""
         return self._many(
@@ -109,7 +125,7 @@ class ConceptRepo(IdRepo[Concept]):
         knowledge rows must be moved first (KnowledgeStore.merge_concepts)."""
         dropped = self.require(drop)
         self.require(keep)
-        for table in ("question_concept", "claim_concept"):
+        for table in ("question_concept", "claim_concept", "agenda_item_concept"):
             self.conn.execute(
                 f"UPDATE OR IGNORE {table} SET concept_id = ? WHERE concept_id = ?", (keep, drop)
             )

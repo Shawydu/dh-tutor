@@ -64,7 +64,7 @@ def test_ranking_on_seeded_data(store: Store, prepared: Seed) -> None:
     """Clash first, then open questions on the current agenda item, then frontier, then oldest."""
     topic, q = prepared.topics["python-concurrency"], prepared.questions
     store.edges.add(q["asyncio_cpu"], q["locks_needed"], QuestionEdgeRelation.CLASHES)
-    store.agenda.replace_items(topic, ["Real parallelism"])
+    store.agenda.replace_items(topic, [("Real parallelism", ["concept"])])
     entries = AgendaBuilder(store, ProbeConfig()).build(topic)
     assert [(e.question_id, e.kind) for e in entries] == [
         (q["asyncio_cpu"], "clash"),
@@ -81,7 +81,9 @@ def test_ranking_on_seeded_data(store: Store, prepared: Seed) -> None:
 def test_topic_with_only_agenda_items_gets_entries(store: Store, prepared: Seed) -> None:
     """Open facets are searched even when the topic has no unresolved question."""
     topic = store.topics.create("Fresh topic").id
-    items = store.agenda.replace_items(topic, ["First facet", "Second facet"])
+    items = store.agenda.replace_items(
+        topic, [("First facet", ["concept"]), ("Second facet", ["concept"])]
+    )
     store.agenda.mark_done(items[0].id)
     entries = AgendaBuilder(store, ProbeConfig()).build(topic)
     assert [(e.question_id, e.agenda_item_id, e.kind, e.question) for e in entries] == [
@@ -101,14 +103,16 @@ def test_query_words_come_from_the_charter(store: Store, terms: list[str], query
     store.charters.write(
         topic, core_questions=["a"], in_scope=["b"], parked=[], done_when="c", search_terms=terms
     )
-    store.agenda.replace_items(topic, ["Some facet"])
+    store.agenda.replace_items(topic, [("Some facet", ["concept"])])
     assert AgendaBuilder(store, ProbeConfig()).build(topic)[0].query == query
 
 
 def test_only_the_next_facet_is_on_the_agenda(store: Store) -> None:
     """Several open facets give one entry (the next), so they do not crowd out questions."""
     topic = store.topics.create("Fresh topic").id
-    items = store.agenda.replace_items(topic, ["First facet", "Second facet"])
+    items = store.agenda.replace_items(
+        topic, [("First facet", ["concept"]), ("Second facet", ["concept"])]
+    )
     entries = AgendaBuilder(store, ProbeConfig()).build(topic)
     assert [e.agenda_item_id for e in entries] == [items[0].id]
 
@@ -116,7 +120,9 @@ def test_only_the_next_facet_is_on_the_agenda(store: Store) -> None:
 def test_hands_on_facets_are_skipped(store: Store) -> None:
     """A facet the user does by hand is passed over for the next researchable one."""
     topic = store.topics.create("Fresh topic").id
-    items = store.agenda.replace_items(topic, ["Hands-on experiment", "Snapshot isolation"])
+    items = store.agenda.replace_items(
+        topic, [("Hands-on experiment", ["concept"]), ("Snapshot isolation", ["concept"])]
+    )
     entries = AgendaBuilder(store, ProbeConfig()).build(topic)
     assert [e.agenda_item_id for e in entries] == [items[1].id]
 
@@ -206,7 +212,7 @@ def test_probe_plan_output(
 def test_headless_prompt_names_a_facet_by_agenda_item(store: Store) -> None:
     """A facet entry has no question id; the prompt gives the agenda item id to file against."""
     topic = store.topics.create("Fresh topic").id
-    item = store.agenda.replace_items(topic, ["First facet"])[0]
+    item = store.agenda.replace_items(topic, [("First facet", ["concept"])])[0]
     entries = AgendaBuilder(store, ProbeConfig()).build(topic)
     prompt = ClaudeProbe(Paths(Path("/x")), timeout=1).prompt(uuid4(), topic, entries)
     assert f"1. [agenda] agenda_item_id {item.id}: First facet" in prompt

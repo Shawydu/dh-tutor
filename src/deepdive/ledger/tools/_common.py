@@ -30,7 +30,7 @@ class Tools:
                     continue
                 server.tool()(getattr(self, name))
 
-    def _self_rate(self, concept: str, level: int) -> str:
+    def _self_rate(self, concept: str, level: int, session_id: UUID | None = None) -> str:
         """Record a self-rating for the concept (created when new); returns its normalised name.
         Writes run in the caller's transaction."""
         found = self.ctx.store.concepts.ensure([concept])
@@ -38,7 +38,7 @@ class Tools:
             raise InvalidInputError("concept must not be blank")
         record(
             self.ctx.knowledge, found[0].id, KnowledgeEvidenceKind.SELF_RATING,
-            self.ctx.now(), level=level,
+            self.ctx.now(), level=level, session_id=session_id,
         )  # fmt: skip
         return found[0].name
 

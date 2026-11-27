@@ -186,7 +186,7 @@ Each concept stores two numbers: a level (how well you know it) and a confidence
 
 The update rule lives in one module so it can be tuned.
 
-**Self-rating.** You can rate yourself ("I know asyncio well, skip it"): the guide marks the agenda item done with `agenda_done(known=…)`, which records the rating. It counts as evidence with modest weight. A `/knowledge` view lets you see and correct each concept's level. Journey: [self-rating](journeys/self-rating.md).
+**Self-rating.** You can rate yourself ("I know asyncio well, skip it"): the guide marks the agenda item done with `agenda_done(known=…)`, which records the rating on each concept the item carries (chosen when `agenda_set` sets the agenda). It counts as evidence with modest weight. A `/knowledge` view lets you see and correct each concept's level. Journey: [self-rating](journeys/self-rating.md).
 
 **Recaps.** Each concept has a `next_recap_at` that grows as level and stability rise, like spaced repetition. On resume, the guide opens with one or two recap checks on due concepts, and the results become evidence. A discovery touching a concept you know well also schedules a recap.
 
@@ -240,6 +240,7 @@ One SQLite database holds everything. The knowledge tables sit behind a store in
 | `concept` | id, name, domain, parent_concept_id | Concepts, used for links and knowledge |
 | `question_concept` | question_id, concept_id, created_at | Concept tags on questions |
 | `claim_concept` | claim_id, concept_id | Concept tags on claims |
+| `agenda_item_concept` | agenda_item_id, concept_id | Concepts an agenda item teaches, set with the agenda; `agenda_done(known)` rates them |
 | `concept_alias` | alias, concept_id | Names merged into a concept |
 | `claim` | id, topic_id, text, status | Established claims on the map |
 | `source` | id, url, doi, kind, tier, first_seen_at | Every source seen |
