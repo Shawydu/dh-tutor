@@ -1,7 +1,9 @@
 from typing import Any
 
-from deepdive.ledger.limits import Facets, Id
+from deepdive.ledger.errors import InvalidInputError
+from deepdive.ledger.limits import CONCEPT_MAX, Facets, Id, Level
 from deepdive.ledger.tools._common import Tools
+from deepdive.store.enums import AgendaItemStatus
 
 
 class AgendaTools(Tools):
@@ -16,8 +18,19 @@ class AgendaTools(Tools):
         item = self.ctx.store.agenda.next_open(topic_id)
         return {"item": item.model_dump(mode="json") if item else None}
 
-    async def agenda_done(self, session_id: Id, item_id: Id) -> dict[str, Any]:
-        """Mark an agenda item done."""
-        return self.ctx.store.agenda.mark_done(item_id, session_id=session_id).model_dump(
-            mode="json"
-        )
+    async def agenda_done(
+        self, session_id: Id, item_id: Id, known: Level | None = None
+    ) -> dict[str, Any]:
+        """Mark an agenda item done. With `known` (0-4) the learner already knows it: also records
+        their self-rating for the item's facet."""
+        with self.ctx.store.db.transaction():
+            before = self.ctx.store.agenda.require(item_id)
+            if before.topic_id != self.ctx.store.sessions.require(session_id).topic_id:
+                raise InvalidInputError("item_id must be on the session's topic's agenda")
+            item = self.ctx.store.agenda.mark_done(item_id, session_id=session_id)
+            out = item.model_dump(mode="json")
+            if known is not None and before.status != AgendaItemStatus.DONE:  # rate once
+                # shortcut: a facet over CONCEPT_MAX is cut, not summarised; upgrade if names clash
+                name = self._self_rate(item.facet[:CONCEPT_MAX], known)
+                out["self_rated"] = {"concept": name, "level": known}
+        return out

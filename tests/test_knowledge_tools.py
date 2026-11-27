@@ -45,6 +45,37 @@ def test_self_rate_creates_and_normalises_the_concept_and_shows_in_the_view(
     assert len(ledger.call("knowledge_view")["concepts"]) == 2  # no topic: every concept
 
 
+@pytest.mark.parametrize("known", [4, None], ids=["known", "unrated"])
+def test_agenda_done_with_known_self_rates_the_facet(ledger: Ledger, known: int | None) -> None:
+    """agenda_done(known=4) marks the item done and rates its facet once; without known, none."""
+    tid = _topic(ledger, "T", [])
+    sid = ledger.call("session_start", topic_id=tid)["id"]
+    (item,) = ledger.call("agenda_set", session_id=sid, topic_id=tid, facets=["Asyncio"])["items"]
+    args = {} if known is None else {"known": known}
+    got = ledger.call("agenda_done", session_id=sid, item_id=item["id"], **args)
+    assert got["status"] == "done"
+    rows = ledger.call("knowledge_view")["concepts"]
+    if known is None:
+        assert "self_rated" not in got and rows == []
+    else:
+        assert got["self_rated"] == {"concept": "asyncio", "level": 4}
+        assert [(r["concept"], r["level"]) for r in rows] == [("asyncio", 4.0)]
+        again = ledger.call("agenda_done", session_id=sid, item_id=item["id"], known=known)
+        assert "self_rated" not in again and ledger.count("knowledge_evidence") == 1  # rated once
+
+
+def test_agenda_done_refuses_an_item_of_another_topic(ledger: Ledger) -> None:
+    """agenda_done with another topic's item writes nothing: no done item, no rating."""
+    tid, other = _topic(ledger, "T", []), _topic(ledger, "U", [])
+    sid = ledger.call("session_start", topic_id=tid)["id"]
+    osid = ledger.call("session_start", topic_id=other)["id"]
+    (item,) = ledger.call("agenda_set", session_id=osid, topic_id=other, facets=["X"])["items"]
+    got = ledger.call("agenda_done", session_id=sid, item_id=item["id"], known=3)
+    assert got["error"] == "invalid_input"
+    assert ledger.count("knowledge_evidence") == 0
+    assert ledger.call("agenda_next", topic_id=other)["item"]["id"] == item["id"]
+
+
 @pytest.mark.parametrize("level", [-1, 5])
 def test_self_rate_refuses_a_level_out_of_range(ledger: Ledger, level: int) -> None:
     """A level outside 0-4 is refused at the tool boundary and stores nothing."""

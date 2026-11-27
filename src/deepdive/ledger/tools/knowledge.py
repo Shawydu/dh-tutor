@@ -2,11 +2,8 @@
 
 from typing import Any
 
-from deepdive.knowledge.update import record
-from deepdive.ledger.errors import InvalidInputError
 from deepdive.ledger.limits import ConceptName, Id, Level
 from deepdive.ledger.tools._common import Tools
-from deepdive.store.enums import KnowledgeEvidenceKind
 
 
 class KnowledgeTools(Tools):
@@ -34,11 +31,5 @@ class KnowledgeTools(Tools):
         # shortcut: self-rated concepts have no topic link, so topic views and resume recaps skip
         # them until a question or claim tags them; add a concept-topic link if that bites
         with self.ctx.store.db.transaction():
-            found = self.ctx.store.concepts.ensure([concept])
-            if not found:
-                raise InvalidInputError("concept must not be blank")
-            record(
-                self.ctx.knowledge, found[0].id, KnowledgeEvidenceKind.SELF_RATING,
-                self.ctx.now(), level=level,
-            )  # fmt: skip
-        return {"concept": found[0].name, "level": level}
+            name = self._self_rate(concept, level)
+        return {"concept": name, "level": level}

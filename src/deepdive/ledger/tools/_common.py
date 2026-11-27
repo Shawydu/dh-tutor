@@ -6,7 +6,10 @@ from uuid import UUID
 
 from mcp.server.mcpserver import MCPServer
 
+from deepdive.knowledge.update import record
 from deepdive.ledger.context import LedgerContext
+from deepdive.ledger.errors import InvalidInputError
+from deepdive.store.enums import KnowledgeEvidenceKind
 
 
 class Tools:
@@ -26,6 +29,18 @@ class Tools:
                 if only is not None and name not in only:
                     continue
                 server.tool()(getattr(self, name))
+
+    def _self_rate(self, concept: str, level: int) -> str:
+        """Record a self-rating for the concept (created when new); returns its normalised name.
+        Writes run in the caller's transaction."""
+        found = self.ctx.store.concepts.ensure([concept])
+        if not found:
+            raise InvalidInputError("concept must not be blank")
+        record(
+            self.ctx.knowledge, found[0].id, KnowledgeEvidenceKind.SELF_RATING,
+            self.ctx.now(), level=level,
+        )  # fmt: skip
+        return found[0].name
 
     def _tag(self, question_id: UUID, concepts: list[str] | None) -> None:
         """Tag a question with concept names (none: no-op)."""

@@ -186,7 +186,7 @@ Each concept stores two numbers: a level (how well you know it) and a confidence
 
 The update rule lives in one module so it can be tuned.
 
-**Self-rating.** You can rate yourself ("I know asyncio well, skip it"). It counts as evidence with modest weight. A `/knowledge` view lets you see and correct each concept's level.
+**Self-rating.** You can rate yourself ("I know asyncio well, skip it"): the guide marks the agenda item done with `agenda_done(known=…)`, which records the rating. It counts as evidence with modest weight. A `/knowledge` view lets you see and correct each concept's level. Journey: [self-rating](journeys/self-rating.md).
 
 **Recaps.** Each concept has a `next_recap_at` that grows as level and stability rise, like spaced repetition. On resume, the guide opens with one or two recap checks on due concepts, and the results become evidence. A discovery touching a concept you know well also schedules a recap.
 

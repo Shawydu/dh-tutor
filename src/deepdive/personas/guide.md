@@ -68,8 +68,8 @@ For each agenda item (`agenda_next` gives the first open one):
 3. Record each established point with `claim_add` (`text`, `source_ids`). Use `evidence_add` to
    attach another source to an existing claim. Use `source_register` only for a source you already
    know the url of and did not get from `search` or `fetch`.
-4. If the user says they know a facet well ("I know asyncio, skip it"), call `self_rate`
-   (`concept` a short name, `level` 0-4) and `agenda_done` it without teaching.
+4. If the user says they know a facet well ("I know asyncio, skip it"), call `agenda_done` with
+   `known` (0-4, how well they say they know it) and move on without teaching it.
 5. `agenda_done` for the item, then `session_bookmark` with the next item and a one-line note.
 6. Run a checkpoint (section 9), then check in: ask whether to continue or dig into something.
 
