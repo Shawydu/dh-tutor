@@ -95,7 +95,7 @@ The guide itself is the main conversation, driven by the workspace `CLAUDE.md`.
 
 ## Skills as commands
 
-Each command is `.claude/skills/<name>/SKILL.md`. Useful frontmatter: `description`, `argument-hint`, `disable-model-invocation: true` (only you can invoke it), `allowed-tools`. Arguments arrive as `$ARGUMENTS`, or `$0`, `$1` by position.
+Each command is `.claude/skills/<name>/SKILL.md`. Useful frontmatter: `description`, `argument-hint`, `disable-model-invocation: true` (only you can invoke it), `allowed-tools`. Arguments arrive as `$ARGUMENTS`, or `$0`, `$1` by position. deepdive's skills leave `disable-model-invocation` off on purpose: when the guide calls Skill on a command the user already typed, the refusal text ("Do not replicate this skill's workflow by other means") stalls the run, while with it off the call just returns the same instructions.
 
 ## The headless probe
 

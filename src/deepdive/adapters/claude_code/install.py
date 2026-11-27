@@ -175,8 +175,7 @@ class Workspace:
         for name, (desc, hint, body) in SKILLS.items():
             hint_line = f"argument-hint: {hint}\n" if hint else ""
             files[f".claude/skills/{name}/SKILL.md"] = (
-                f"---\ndescription: {desc}\n{hint_line}"
-                f"disable-model-invocation: true\n---\n{body}\n"
+                f"---\ndescription: {desc}\n{hint_line}---\n{body}\n"
             )
         return files
 
