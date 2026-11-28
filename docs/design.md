@@ -20,6 +20,8 @@ It is an engine with pluggable clients and agent tools. Claude Code is the first
 
 The Vision in [`STRATEGY.md`](../STRATEGY.md) sets what is in and out of scope. The MVP covers one domain pack (software engineering), one learner and a terminal client, with Jev for classification and Claude as the fallback. Other domain packs (kids' science first) and local HTML views come after it, on the same rules.
 
+**Local views.** `deepdive view <topic>` renders one self-contained HTML file per topic (map, knowledge levels, latest digest; inline CSS, no scripts, light and dark) into `views/` under the deepdive home and opens it with `file://`. It is Python stdlib only and nothing listens on any port; the view reads through the `map_get` and `knowledge_view` ledger tools, the digest folder and read-only store repos, never SQL. The digest section is the latest global digest, not filtered per topic. Static files cannot write, so V3-07 (writing from views) will need a small server bound to 127.0.0.1 only.
+
 ## Requirement decisions
 
 | Area | Decision |
@@ -28,8 +30,8 @@ The Vision in [`STRATEGY.md`](../STRATEGY.md) sets what is in and out of scope. 
 | Topic framing | No verdicts. Scoping Q&A produces a topic charter, then the deep dive builds a map |
 | Agent tool | Not tied to Claude Code. Engine + MCP ledger; agent tools plug in through adapters. A second adapter is welcome |
 | Model access | Claude subscription only, through Claude Code, the probe included. No API key; caps on topics and searches bound overnight work |
-| Languages | Python for the engine; local views language to be decided |
-| Client | Terminal first (Claude Code); local HTML views later. Every interface is an engine client through the same tools |
+| Languages | Python for the engine and the local views (stdlib only, no web framework) |
+| Client | Terminal first (Claude Code); local HTML views as static files (`deepdive view`). Every interface is an engine client through the same tools |
 | Question relations | Jev classifies them; Claude is the fallback when Jev is low-confidence or unavailable |
 | Meaning search | A local embedding model; vectors stored in SQLite. Model picked by testing |
 | Search APIs | GitHub, arXiv and Hacker News APIs for the MVP; a general web search provider later |

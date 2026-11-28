@@ -306,6 +306,33 @@ def digest_build(
         )
 
 
+@app.command("view")
+def view(
+    topic: Annotated[str, typer.Argument(help="Topic id, title, or unique title prefix.")],
+    no_open: Annotated[bool, typer.Option("--no-open", help="Do not open the browser.")] = False,
+) -> None:
+    """Render a topic's map, knowledge and latest digest to a static HTML file and open it."""
+    import webbrowser
+
+    from deepdive.ledger.context import LedgerContext
+    from deepdive.view.render import TopicNotFound, TopicView
+
+    paths = Paths.from_env()
+    if not paths.db.exists():
+        typer.echo(f"no database at {paths.db}; run `deepdive db migrate`", err=True)
+        raise typer.Exit(1)
+    try:
+        with Database(paths.db) as db:
+            views = TopicView(LedgerContext(db, paths))
+            file = views.write(views.find(topic))
+    except (TopicNotFound, ConfigError) as err:
+        typer.echo(str(err), err=True)
+        raise typer.Exit(1) from err
+    typer.echo(file)
+    if not no_open:
+        webbrowser.open(file.resolve().as_uri())
+
+
 @knowledge_app.command("simulate")
 def knowledge_simulate(
     events: Annotated[

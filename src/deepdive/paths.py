@@ -35,6 +35,10 @@ class Paths:
         return self.root / "digests"
 
     @property
+    def views(self) -> Path:
+        return self.root / "views"
+
+    @property
     def recaps(self) -> Path:
         return self.root / "recaps"
 
@@ -59,6 +63,7 @@ class Paths:
         for folder in (
             self.root,
             self.digests,
+            self.views,
             self.recaps,
             self.workspace,
             self.logs,
