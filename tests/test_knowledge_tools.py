@@ -54,7 +54,15 @@ def test_agenda_done_with_known_rates_every_item_concept(ledger: Ledger, known: 
     tid = _topic(ledger, "T", [])
     sid = ledger.call("session_start", topic_id=tid)["id"]
     asked = [{"facet": "Async", "concepts": ["Asyncio", "event loop"]}]
-    (item,) = ledger.call("agenda_set", session_id=sid, topic_id=tid, items=asked)["items"]
+    (item,) = ledger.call(
+        "charter_write",
+        session_id=sid,
+        topic_id=tid,
+        core_questions=["q"],
+        in_scope=asked,
+        parked=[],
+        done_when="d",
+    )["agenda"]
     assert item["concepts"] == ["asyncio", "event loop"]
     args = {} if known is None else {"known": known}
     got = ledger.call("agenda_done", session_id=sid, item_id=item["id"], **args)
@@ -81,12 +89,20 @@ def test_agenda_done_with_known_refuses_an_item_without_concepts(ledger: Ledger)
     tid = _topic(ledger, "T", [])
     sid = ledger.call("session_start", topic_id=tid)["id"]
     asked = [{"facet": "Old", "concepts": ["old"]}]
-    (item,) = ledger.call("agenda_set", session_id=sid, topic_id=tid, items=asked)["items"]
+    (item,) = ledger.call(
+        "charter_write",
+        session_id=sid,
+        topic_id=tid,
+        core_questions=["q"],
+        in_scope=asked,
+        parked=[],
+        done_when="d",
+    )["agenda"]
     with closing(sqlite3.connect(ledger.paths.db)) as conn:  # no tool makes a conceptless item
         conn.execute("DELETE FROM agenda_item_concept")
         conn.commit()
     got = ledger.call("agenda_done", session_id=sid, item_id=item["id"], known=3)
-    assert got["error"] == "invalid_input" and "agenda_set" in got["detail"]
+    assert got["error"] == "invalid_input" and "charter_write" in got["detail"]
     assert ledger.count("knowledge_evidence") == 0
     assert ledger.call("agenda_next", topic_id=tid)["item"]["status"] == "open"
 
@@ -97,11 +113,14 @@ def test_agenda_done_refuses_an_item_of_another_topic(ledger: Ledger) -> None:
     sid = ledger.call("session_start", topic_id=tid)["id"]
     osid = ledger.call("session_start", topic_id=other)["id"]
     (item,) = ledger.call(
-        "agenda_set",
+        "charter_write",
         session_id=osid,
         topic_id=other,
-        items=[{"facet": "X", "concepts": ["concept"]}],
-    )["items"]
+        core_questions=["q"],
+        in_scope=[{"facet": "X", "concepts": ["concept"]}],
+        parked=[],
+        done_when="d",
+    )["agenda"]
     got = ledger.call("agenda_done", session_id=sid, item_id=item["id"], known=3)
     assert got["error"] == "invalid_input"
     assert ledger.count("knowledge_evidence") == 0

@@ -157,8 +157,8 @@ class TopicTools(Tools):
             raise CharterNotFoundError(
                 f"topic {parent_id} has no charter to inherit done_when from"
             )
-        # shortcut: not one transaction (charters.write opens its own), so a crash midway can
-        # leave a child without a session; upgrade if that ever shows up
+        # shortcut: not one transaction, so a crash midway can leave a child without a session;
+        # transactions now nest, so wrap these writes in one if that ever shows up
         child = self.ctx.store.topics.create(
             question.clean_text[:TITLE_MAX],
             parent_topic_id=parent_id,

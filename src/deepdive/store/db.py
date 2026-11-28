@@ -70,7 +70,10 @@ class Database:
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
         """One write transaction: takes the write lock up front, commits on success, else rolls
-        back."""
+        back. Inside an open transaction it joins it: the outermost block commits or rolls back."""
+        if self.conn.in_transaction:
+            yield self.conn
+            return
         self.conn.execute("BEGIN IMMEDIATE")
         try:
             yield self.conn

@@ -163,7 +163,7 @@ def test_attach_through_the_mcp_tool_then_the_hook_finds_the_topic(tmp_path: Pat
     ledger.call("session_attach", session_id=sid, agent_session_id=AGENT)
     ledger.call(
         "charter_write", session_id=sid, topic_id=tid, core_questions=["what is the GIL?"],
-        in_scope=[], parked=[], done_when="x",
+        in_scope=[{"facet": "a", "concepts": ["c"]}], parked=[], done_when="x",
     )  # fmt: skip
     out = json.loads(Hooks(paths, Fixed()).user_prompt(payload("what is the GIL?")))
     assert out["hookSpecificOutput"]["additionalContext"]

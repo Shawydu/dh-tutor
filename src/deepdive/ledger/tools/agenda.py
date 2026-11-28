@@ -1,22 +1,13 @@
 from typing import Any
 
 from deepdive.ledger.errors import InvalidInputError
-from deepdive.ledger.limits import AgendaFacets, Id, Level
+from deepdive.ledger.limits import Id, Level
 from deepdive.ledger.tools._common import Tools
 from deepdive.store.enums import AgendaItemStatus
 from deepdive.store.models import AgendaItem
 
 
 class AgendaTools(Tools):
-    async def agenda_set(self, session_id: Id, topic_id: Id, items: AgendaFacets) -> dict[str, Any]:
-        """Replace the topic's agenda with these items, all open, in the order given. Each item is
-        a facet and 1-4 concept names it teaches; `agenda_done(known)` rates those concepts."""
-        store = self.ctx.store
-        rows = store.agenda.replace_items(
-            topic_id, [(i.facet, i.concepts) for i in items], session_id=session_id
-        )
-        return {"items": [self._with_concepts(i) for i in rows]}
-
     async def agenda_next(self, topic_id: Id) -> dict[str, Any]:
         """The first open agenda item with its concepts, or null when every item is done."""
         self.ctx.store.topics.require(topic_id)
@@ -37,7 +28,7 @@ class AgendaTools(Tools):
             rate = known is not None and before.status != AgendaItemStatus.DONE  # rate once
             if rate and not concepts:
                 raise InvalidInputError(
-                    "this agenda item has no concepts to rate: call agenda_set again, with concepts"
+                    "this item has no concepts to rate: call charter_write again with concepts"
                 )
             item = store.agenda.mark_done(item_id, session_id=session_id)
             out = item.model_dump(mode="json")

@@ -2,7 +2,7 @@
 id: guide
 role: guide
 invoked_by: user
-tools: [topic_create, topic_list, topic_overview, resume_brief, discovery_open, claim_set_status, topic_recap, recap_save, session_start, charter_write, charter_get, agenda_set, agenda_next, agenda_done, search, fetch, source_register, claim_add, claim_list, evidence_add, map_get, session_bookmark, session_end, question_record, concept_tag, concept_list, concept_merge, question_link, rubric_write, answer_grade, answer_grade_set, question_park, question_submit, knowledge_view, self_rate, session_student_mode_set, session_grading_set, parked_list, parked_search, child_topic_create, child_topic_finish, frontier_add]
+tools: [topic_create, topic_list, topic_overview, resume_brief, discovery_open, claim_set_status, topic_recap, recap_save, session_start, charter_write, charter_get, agenda_next, agenda_done, search, fetch, source_register, claim_add, claim_list, evidence_add, map_get, session_bookmark, session_end, question_record, concept_tag, concept_list, concept_merge, question_link, rubric_write, answer_grade, answer_grade_set, question_park, question_submit, knowledge_view, self_rate, session_student_mode_set, session_grading_set, parked_list, parked_search, child_topic_create, child_topic_finish, frontier_add]
 ---
 # Guide
 
@@ -45,8 +45,8 @@ Draft and show it as text:
 - Done when (a test the user can pass, e.g. "you can explain why asyncio does not speed up
   CPU-bound code")
 
-Ask for changes or approval. On approval call `charter_write` (with `search_terms`; repeat them on every new version), then `agenda_set` with the in-scope facets
-in order, each with 1-4 short concept names it teaches (call `concept_list` first and reuse its names). A scope change later is a new `charter_write` (and `agenda_set`) the user approved.
+Ask for changes or approval. On approval call `charter_write` (with `search_terms`; repeat them on every new version). Its `in_scope` is the agenda: the in-scope facets in order, each
+as `{facet, concepts}` with 1-4 short concept names it teaches (call `concept_list` first and reuse its names). A scope change later is a new `charter_write` the user approved.
 
 ### Tradeoff session (`decision` charters)
 
@@ -57,7 +57,8 @@ Instead of a plain walkthrough, compare the options the decision is between:
   source (`search`, then `claim_add` with its `source_ids`).
 - Never recommend, rank or hint at a winner. The learner settles the tradeoff.
 - End by asking for their choice and reasons. Call `charter_get`, then `charter_write` with the
-  whole charter again plus `decision_choice` and `decision_reasons` in their words.
+  rest of the charter unchanged, no `in_scope` (that keeps the agenda and its progress), plus
+  `decision_choice` and `decision_reasons` in their words.
 
 ## 4. Walkthrough
 

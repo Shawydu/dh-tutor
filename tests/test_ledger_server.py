@@ -28,7 +28,7 @@ TOOLS = {
     "charter_write", "charter_get",
     "session_start", "session_bookmark", "session_end", "session_attach",
     "session_student_mode_set", "session_grading_set",
-    "agenda_set", "agenda_next", "agenda_done",
+    "agenda_next", "agenda_done",
     "source_register", "claim_add", "claim_list", "claim_set_status", "evidence_add",
     "evidence_list",
     "concept_tag", "concept_list", "concept_merge", "knowledge_view", "self_rate",
@@ -96,24 +96,15 @@ def test_round_trip(ledger: Ledger) -> None:
 
     charter = ledger.call(
         "charter_write", session_id=sid, topic_id=tid, core_questions=["why a GIL?"],
-        in_scope=["CPython"], parked=[], done_when="can explain it",
+        in_scope=[_item("what"), _item("why")], parked=[], done_when="can explain it",
     )  # fmt: skip
     assert (charter["version"], charter["session_id"]) == (1, sid)
     assert ledger.call("charter_get", topic_id=tid)["done_when"] == "can explain it"
 
-    items = ledger.call(
-        "agenda_set",
-        session_id=sid,
-        topic_id=tid,
-        items=[
-            {"facet": "what", "concepts": ["concept"]},
-            {"facet": "why", "concepts": ["concept"]},
-        ],
-    )["items"]
-    assert [i["facet"] for i in items] == ["what", "why"]
+    assert [i["facet"] for i in charter["agenda"]] == ["what", "why"]
     first = ledger.call("agenda_next", topic_id=tid)["item"]
     assert (first["facet"], first["concepts"]) == ("what", ["concept"])
-    ledger.call("agenda_done", session_id=sid, item_id=items[0]["id"])
+    ledger.call("agenda_done", session_id=sid, item_id=charter["agenda"][0]["id"])
     assert ledger.call("agenda_next", topic_id=tid)["item"]["facet"] == "why"
 
     source = ledger.call(
@@ -150,7 +141,9 @@ def test_round_trip(ledger: Ledger) -> None:
     assert len(by_claim) == 2
     assert len(ledger.call("evidence_list", topic_id=tid)["evidence"]) == 2
 
-    ledger.call("session_bookmark", session_id=sid, agenda_item_id=items[1]["id"], note="here")
+    ledger.call(
+        "session_bookmark", session_id=sid, agenda_item_id=charter["agenda"][1]["id"], note="here"
+    )
     ended = ledger.call("session_end", session_id=sid, summary="covered what")
     assert (ended["summary"], ended["bookmark"]["note"]) == ("covered what", "here")
 
@@ -279,14 +272,14 @@ def test_every_write_tool_checks_session_id_and_writes_nothing(ledger: Ledger) -
         "claim_add", session_id=sid, topic_id=tid, text="x", source_ids=[source["id"]]
     )["claim"]
     item = ledger.call(
-        "agenda_set", session_id=sid, topic_id=tid, items=[{"facet": "a", "concepts": ["concept"]}]
-    )["items"][0]
+        "charter_write", session_id=sid, topic_id=tid, core_questions=["q"], in_scope=[_item("a")],
+        parked=[], done_when="d",
+    )["agenda"][0]  # fmt: skip
     before = {t: ledger.count(t) for t in ("charter", "agenda_item", "source", "claim", "evidence")}
     bad = MISSING
     calls: dict[str, dict[str, Any]] = {
-        "charter_write": {"topic_id": tid, "core_questions": [], "in_scope": [], "parked": [],
-                          "done_when": "d"},
-        "agenda_set": {"topic_id": tid, "items": [{"facet": "b", "concepts": ["c"]}]},
+        "charter_write": {"topic_id": tid, "core_questions": [], "in_scope": [_item("b")],
+                          "parked": [], "done_when": "d"},
         "agenda_done": {"item_id": item["id"]},
         "source_register": {"url": "https://github.com/e/new", "kind": "docs", "tier": 1},
         "claim_add": {"topic_id": tid, "text": "y", "source_ids": [source["id"]]},
@@ -385,20 +378,12 @@ def test_map_get_returns_charter_agenda_progress_and_claims(ledger: Ledger) -> N
     assert empty == {
         "charter": None, "agenda": [], "claims": [], "open_questions": [], "frontier": [],
     }  # fmt: skip
-    ledger.call(
+    written = ledger.call(
         "charter_write", session_id=sid, topic_id=tid, core_questions=["Why GIL?"],
-        in_scope=["GIL", "asyncio"], parked=[], done_when="explain asyncio vs CPU-bound",
+        in_scope=[_item("GIL"), _item("asyncio")], parked=[],
+        done_when="explain asyncio vs CPU-bound",
     )  # fmt: skip
-    items = ledger.call(
-        "agenda_set",
-        session_id=sid,
-        topic_id=tid,
-        items=[
-            {"facet": "GIL", "concepts": ["concept"]},
-            {"facet": "asyncio", "concepts": ["concept"]},
-        ],
-    )
-    ledger.call("agenda_done", session_id=sid, item_id=items["items"][0]["id"])
+    ledger.call("agenda_done", session_id=sid, item_id=written["agenda"][0]["id"])
     src = ledger.call(
         "source_register", session_id=sid, url="https://github.com/e/a", kind="docs", tier=1
     )
@@ -439,9 +424,44 @@ def test_topic_overview_numbers_and_pages_recent_topics_first(ledger: Ledger) ->
     assert ledger.call("topic_overview")["topics"][0]["id"] == ids[5]  # child activity lifts parent
 
 
+def _item(facet: str) -> dict[str, Any]:
+    return {"facet": facet, "concepts": ["concept"]}
+
+
+def test_charter_write_sets_replaces_and_keeps_the_agenda(ledger: Ledger) -> None:
+    """charter_write sets the agenda; a new version replaces it; a bad one lands nothing; one
+    without in_scope keeps the scope and the agenda's progress."""
+    tid, sid = _session(ledger)
+    write = {"session_id": sid, "topic_id": tid, "core_questions": ["Why?"], "parked": [],
+             "done_when": "d"}  # fmt: skip
+    assert ledger.call("charter_write", **write)["error"] == "invalid_input"  # first needs a scope
+    first = ledger.call("charter_write", **write, in_scope=[_item("a"), _item("b")])
+    assert [(i["facet"], i["concepts"]) for i in first["agenda"]] == [
+        ("a", ["concept"]),
+        ("b", ["concept"]),
+    ]
+    assert first["in_scope"] == ["a", "b"]
+    ledger.call("agenda_done", session_id=sid, item_id=first["agenda"][0]["id"])
+    second = ledger.call("charter_write", **write, in_scope=[_item("c")])
+    assert [(i["facet"], i["status"]) for i in second["agenda"]] == [("c", "open")]
+    bad = ledger.call("charter_write", **write, in_scope=[{"facet": "d", "concepts": ["x"] * 9}])
+    assert bad["error"] == "invalid_input"
+    assert ledger.call("charter_get", topic_id=tid)["version"] == 2
+    assert ledger.call("agenda_next", topic_id=tid)["item"]["facet"] == "c"
+    ledger.call("agenda_done", session_id=sid, item_id=second["agenda"][0]["id"])
+    kept = ledger.call("charter_write", **write, decision_choice="c it is")
+    assert kept["in_scope"] == ["c"]
+    assert [(i["facet"], i["status"]) for i in kept["agenda"]] == [("c", "done")]
+
+
 def test_first_charter_activates_a_scoping_topic(ledger: Ledger) -> None:
     tid, sid = _session(ledger)
-    write = {"session_id": sid, "topic_id": tid, "core_questions": ["Why?"], "in_scope": ["a"]}
+    write = {
+        "session_id": sid,
+        "topic_id": tid,
+        "core_questions": ["Why?"],
+        "in_scope": [_item("a")],
+    }
     assert ledger.call("topic_get", topic_id=tid)["status"] == "scoping"
     ledger.call("charter_write", **write, parked=[], done_when="done")
     assert ledger.call("topic_get", topic_id=tid)["status"] == "active"
@@ -463,15 +483,9 @@ def test_resume_brief_orders_sections_and_resumes_at_the_bookmarked_item(ledger:
     assert fresh["next_agenda_item"] is None
     assert fresh["where_we_left_off"]["summary"] is None
     items = ledger.call(
-        "agenda_set",
-        session_id=sid,
-        topic_id=tid,
-        items=[
-            {"facet": "A", "concepts": ["concept"]},
-            {"facet": "B", "concepts": ["concept"]},
-            {"facet": "C", "concepts": ["concept"]},
-        ],
-    )["items"]
+        "charter_write", session_id=sid, topic_id=tid, core_questions=["q"],
+        in_scope=[_item("A"), _item("B"), _item("C")], parked=[], done_when="d",
+    )["agenda"]  # fmt: skip
     ledger.call("agenda_done", session_id=sid, item_id=items[0]["id"])
     ledger.call("session_bookmark", session_id=sid, agenda_item_id=items[2]["id"], note="at C")
     ledger.call("session_end", session_id=sid, summary="Covered A.")
@@ -505,16 +519,11 @@ def test_park_search_and_resume_a_question(ledger: Ledger) -> None:
 
 def test_child_topic_round_trip_bookmarks_parent_and_returns_to_it(ledger: Ledger) -> None:
     tid, sid = _session(ledger)
-    ledger.call(
-        "charter_write", session_id=sid, topic_id=tid, core_questions=["why"], in_scope=["a", "b"],
-        parked=[], done_when="explain asyncio", driver="interview",
-    )  # fmt: skip
     items = ledger.call(
-        "agenda_set",
-        session_id=sid,
-        topic_id=tid,
-        items=[{"facet": "a", "concepts": ["concept"]}, {"facet": "b", "concepts": ["concept"]}],
-    )["items"]
+        "charter_write", session_id=sid, topic_id=tid, core_questions=["why"],
+        in_scope=[_item("a"), _item("b")], parked=[], done_when="explain asyncio",
+        driver="interview",
+    )["agenda"]  # fmt: skip
     q = ledger.call(
         "question_record",
         session_id=sid,
@@ -550,8 +559,8 @@ def test_inside_a_child_questions_go_to_the_parents_frontier_and_children_stop(
 ) -> None:
     tid, sid = _session(ledger)
     ledger.call(
-        "charter_write", session_id=sid, topic_id=tid, core_questions=["why"], in_scope=["a"],
-        parked=[], done_when="d",
+        "charter_write", session_id=sid, topic_id=tid, core_questions=["why"],
+        in_scope=[_item("a")], parked=[], done_when="d",
     )  # fmt: skip
     q = ledger.call("question_record", session_id=sid, topic_id=tid, asker="user", text="side q")
     child = ledger.call("child_topic_create", session_id=sid, parent_id=tid, question_id=q["id"])
@@ -576,14 +585,8 @@ def test_topic_recap_returns_every_section_in_order(ledger: Ledger) -> None:
     tid, sid = _session(ledger)
     ledger.call(
         "charter_write", session_id=sid, topic_id=tid, core_questions=["why?"],
-        in_scope=["a"], parked=["b"], done_when="can explain",
+        in_scope=[_item("what")], parked=["b"], done_when="can explain",
     )  # fmt: skip
-    ledger.call(
-        "agenda_set",
-        session_id=sid,
-        topic_id=tid,
-        items=[{"facet": "what", "concepts": ["concept"]}],
-    )
     src = ledger.call(
         "source_register", session_id=sid, url="https://github.com/o/a", kind="docs", tier=1
     )
@@ -635,16 +638,10 @@ def test_recap_save_keeps_same_titled_topics_apart(ledger: Ledger) -> None:
 
 def _chartered(ledger: Ledger, facets: list[str]) -> tuple[str, str, list[dict[str, Any]]]:
     tid, sid = _session(ledger)
-    ledger.call(
-        "charter_write", session_id=sid, topic_id=tid, core_questions=["why"], in_scope=facets,
-        parked=[], done_when="d",
-    )  # fmt: skip
     items = ledger.call(
-        "agenda_set",
-        session_id=sid,
-        topic_id=tid,
-        items=[{"facet": f, "concepts": ["concept"]} for f in facets],
-    )["items"]
+        "charter_write", session_id=sid, topic_id=tid, core_questions=["why"],
+        in_scope=[_item(f) for f in facets], parked=[], done_when="d",
+    )["agenda"]  # fmt: skip
     return tid, sid, items
 
 
@@ -665,7 +662,7 @@ def test_child_topic_create_refusals_and_note_survive(ledger: Ledger) -> None:
     tid, sid, _ = _chartered(ledger, ["a"])
     other, osid = _session(ledger)
     ledger.call("charter_write", session_id=osid, topic_id=other, core_questions=["w"],
-                in_scope=[], parked=[], done_when="d")  # fmt: skip
+                in_scope=[_item("o")], parked=[], done_when="d")  # fmt: skip
     bare, bsid = _session(ledger)  # no charter
     q1, q2 = _ask(ledger, sid, tid, "one"), _ask(ledger, sid, tid, "two")
     foreign, bare_q = _ask(ledger, osid, other, "far"), _ask(ledger, bsid, bare, "bare")
@@ -890,8 +887,8 @@ def test_charter_driver_round_trips(ledger: Ledger, driver: str | None) -> None:
     tid, sid = _session(ledger)
     extra = {"driver": driver} if driver else {}
     ledger.call(
-        "charter_write", session_id=sid, topic_id=tid, core_questions=["why"], in_scope=[],
-        parked=[], done_when="done", **extra,
+        "charter_write", session_id=sid, topic_id=tid, core_questions=["why"],
+        in_scope=[_item("a")], parked=[], done_when="done", **extra,
     )  # fmt: skip
     assert ledger.call("charter_get", topic_id=tid)["driver"] == driver
 
@@ -901,8 +898,9 @@ def test_learners_choice_is_stored_on_a_new_charter_version_and_shown_on_resume(
 ) -> None:
     """A decision charter's choice is stored, carries over to later versions and shows on resume."""
     tid, sid = _session(ledger)
-    write = {"session_id": sid, "topic_id": tid, "core_questions": ["A or B?"], "in_scope": [],
-             "parked": [], "done_when": "done", "driver": "decision"}  # fmt: skip
+    write = {"session_id": sid, "topic_id": tid, "core_questions": ["A or B?"],
+             "in_scope": [_item("a")], "parked": [], "done_when": "done",
+             "driver": "decision"}  # fmt: skip
     ledger.call("charter_write", **write)
     assert ledger.call("resume_brief", topic_id=tid)["decision"] is None
     ledger.call("charter_write", **write, decision_choice="A", decision_reasons="we use Spark")
@@ -910,7 +908,7 @@ def test_learners_choice_is_stored_on_a_new_charter_version_and_shown_on_resume(
         "choice": "A",
         "reasons": "we use Spark",
     }
-    later = ledger.call("charter_write", **{**write, "driver": None, "in_scope": ["x"]})
+    later = ledger.call("charter_write", **{**write, "driver": None, "in_scope": [_item("x")]})
     assert (later["driver"], later["decision_choice"]) == ("decision", "A")
 
 

@@ -44,8 +44,8 @@ class Tools:
 
     def _tag(self, question_id: UUID, concepts: list[str] | None) -> None:
         """Tag a question with concept names (none: no-op)."""
-        # shortcut: tags commit after the question (transactions don't nest), so a crash between
-        # leaves it untagged; the guide can re-tag with concept_tag
+        # shortcut: callers commit the question first, so a crash between leaves it untagged; the
+        # guide can re-tag with concept_tag. Wrap the caller in one transaction if that shows up
         if concepts:
             with self.ctx.store.db.transaction():
                 self.ctx.store.concepts.tag_question(question_id, concepts, self.ctx.now())

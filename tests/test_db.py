@@ -220,6 +220,18 @@ def test_failing_migration_leaves_nothing_half_applied(tmp_path: Path) -> None:
         assert db.migrate(tmp_path) == ["0002_bad"]
 
 
+def test_inner_transaction_joins_the_outer_one(tmp_path: Path) -> None:
+    """A transaction opened inside another joins it, so a later failure rolls back both."""
+    with Database(tmp_path / "nest.db") as db:
+        db.conn.execute("CREATE TABLE t (n INTEGER)")
+        with pytest.raises(RuntimeError), db.transaction():
+            with db.transaction():
+                db.conn.execute("INSERT INTO t VALUES (1)")
+            raise RuntimeError
+        assert db.conn.execute("SELECT count(*) FROM t").fetchone() == (0,)
+        assert not db.conn.in_transaction
+
+
 def test_rebuilding_session_keeps_existing_rows_and_their_children(tmp_path: Path) -> None:
     """0012 rebuilds a populated session table; rows, children and foreign keys survive."""
     old = tmp_path / "old"
