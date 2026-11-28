@@ -207,7 +207,7 @@ The probe runs overnight on the topics you select, looks for what would change e
 
 The probe runs headless Claude Code on your subscription, so it shares your usage limits. The per-run caps in the config keep it bounded.
 
-**Commands** in the workspace: `/dive`, `/topics`, `/resume`, `/student`, `/knowledge`, `/parked`, `/charter`, `/sumup` and `/digest`. To pin a topic to the top of `/topics`, ask the guide; it calls `topic_pin`.
+**Commands** in the workspace: `/dive`, `/topics`, `/resume`, `/student`, `/knowledge`, `/parked`, `/charter`, `/sumup` and `/digest`. To pin a topic to the top of `/topics`, ask the guide; it calls `topic_pin`. To delete a topic, ask the guide; it names the exact title and what goes, and after you confirm calls `topic_delete`. This is a hard delete with no undo: the topic, its sessions, questions, claims, agenda, charters and discoveries go, `confirm_title` must match the title, and a topic with child topics is refused. Knowledge levels, concepts and sources stay. Journey: [delete-topic](journeys/delete-topic.md).
 
 **Scheduling** is launchd on macOS (`deepdive schedule install`). The machine must be on and you logged in; launchd runs a job it missed on the next wake.
 

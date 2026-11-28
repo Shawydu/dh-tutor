@@ -64,6 +64,10 @@ class KnowledgeStore(Protocol):
         """States whose next recap is at or before `now`, most overdue first."""
         ...
 
+    def unlink_topic(self, topic_id: UUID) -> None:
+        """Null the session and question links of this topic's evidence; the evidence stays."""
+        ...
+
     def merge_concepts(self, drop: UUID, keep: UUID) -> None:
         """Move `drop`'s evidence to `keep`; `keep`'s state wins, else `drop`'s moves over."""
         ...
@@ -128,6 +132,14 @@ class SqliteKnowledgeStore:
 
     def list_due(self, now: datetime) -> list[KnowledgeState]:
         return self._states("WHERE next_recap_at <= ? ORDER BY next_recap_at, concept_id", (now,))
+
+    def unlink_topic(self, topic_id: UUID) -> None:
+        for col, table in (("session_id", "session"), ("question_id", "question")):
+            self.conn.execute(
+                f"UPDATE knowledge_evidence SET {col} = NULL WHERE {col} IN"
+                f" (SELECT id FROM {table} WHERE topic_id = ?)",
+                (topic_id,),
+            )
 
     def merge_concepts(self, drop: UUID, keep: UUID) -> None:
         self.conn.execute(

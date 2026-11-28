@@ -130,6 +130,22 @@ class TopicTools(Tools):
         pin = self.ctx.store.topics.pin if pinned else self.ctx.store.topics.unpin
         return pin(topic_id).model_dump(mode="json")
 
+    async def topic_delete(self, topic_id: Id, confirm_title: str) -> dict[str, Any]:
+        """Hard-delete a topic and everything it owns (sessions, questions, claims, agenda,
+        charters, discoveries). Knowledge levels stay. No undo: call it only after the learner
+        confirmed the exact title. Refused when `confirm_title` differs from the title or the
+        topic has child topics."""
+        topics = self.ctx.store.topics
+        topic = topics.require(topic_id)
+        if confirm_title.strip().casefold() != topic.title.strip().casefold():
+            raise InvalidInputError("confirm_title must match the topic title")
+        if any(n.id == topic_id and n.children for n in topics.list_all()):
+            raise InvalidInputError("delete its child topics first")
+        with self.ctx.db.transaction():
+            self.ctx.knowledge.unlink_topic(topic_id)
+            deleted = topics.delete(topic_id)
+        return {"title": topic.title, "deleted": deleted}
+
     async def child_topic_create(
         self, session_id: Id, parent_id: Id, question_id: Id
     ) -> dict[str, Any]:

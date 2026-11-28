@@ -24,7 +24,7 @@ from deepdive.store.repos import Store
 
 TOOLS = {
     "topic_create", "topic_get", "topic_list", "topic_pin", "discovery_open", "map_get",
-    "topic_overview", "resume_brief", "topic_recap", "recap_save", "digest_get",
+    "topic_overview", "topic_delete", "resume_brief", "topic_recap", "recap_save", "digest_get",
     "charter_write", "charter_get",
     "session_start", "session_bookmark", "session_end", "session_attach",
     "session_student_mode_set", "session_grading_set",
@@ -931,3 +931,86 @@ def test_source_register_refuses_off_allowlist_urls(ledger: Ledger, url: str, ok
         assert (
             out["error"] == "invalid_input" and url in out["detail"] and "None" not in out["detail"]
         )
+
+
+def _sql(ledger: Ledger, sql: str, *args: object) -> list[Any]:
+    conn = sqlite3.connect(ledger.paths.db)
+    try:
+        with conn:
+            return conn.execute(sql, [str(a) for a in args]).fetchall()
+    finally:
+        conn.close()
+
+
+def test_topic_delete_removes_the_topic_and_keeps_everything_else(ledger: Ledger) -> None:
+    """A confirmed delete clears every row of the topic and leaves other topics and shared rows."""
+    tid, sid, items = _chartered(ledger, ["a", "b"])
+    other, osid = _session(ledger)
+    ledger.call("session_attach", session_id=sid, agent_session_id="agent-1")
+    source = ledger.call(
+        "source_register", session_id=sid, url="https://github.com/python/peps/pep-0703",
+        kind="docs", tier=1,
+    )["id"]  # fmt: skip
+    ledger.call(
+        "claim_add", session_id=sid, topic_id=tid, text="the GIL serialises bytecode",
+        source_ids=[source], excerpt_summary="PEP 703",
+    )  # fmt: skip
+    ledger.call(
+        "claim_add", session_id=sid, topic_id=other, text="written from the GIL session",
+        source_ids=[source], excerpt_summary="PEP 703",
+    )  # fmt: skip
+    q, far = _ask(ledger, sid, tid, "why a GIL?"), _ask(ledger, osid, other, "far away")
+    ledger.call("rubric_write", question_id=q, key_points=["k"], misconceptions=[])
+    ledger.call("question_link", session_id=sid, from_id=q, to_id=far, relation="related")
+    ledger.call("frontier_add", session_id=sid, topic_id=tid, question_id=q)
+    ledger.call("agenda_done", session_id=sid, item_id=items[0]["id"])
+    run, concept = new_id(), _sql(ledger, "SELECT id FROM concept")[0][0]
+    now = clock.now().strftime("%Y-%m-%dT%H:%M:%SZ")
+    _sql(ledger, "INSERT INTO probe_run (id, started_at, topics, status) VALUES (?, ?, '[]', 'ok')",
+         run, now)  # fmt: skip
+    _sql(ledger, "INSERT INTO probe_topic (probe_run_id, topic_id) VALUES (?, ?)", run, tid)
+    _sql(ledger, "INSERT INTO discovery (id, topic_id, probe_run_id, source_id, target_type,"
+         " target_id, effect, relevance, summary) VALUES (?, ?, ?, ?, 'question', ?, 'answers',"
+         " 0.5, 's')", new_id(), tid, run, source, q)  # fmt: skip
+    _sql(ledger, "INSERT INTO knowledge_evidence (id, concept_id, session_id, question_id, kind,"
+         " grade, weight, created_at) VALUES (?, ?, ?, ?, 'recap_check', 'correct', 1.0, ?)",
+         new_id(), concept, sid, q, now)  # fmt: skip
+
+    got = ledger.call("topic_delete", topic_id=tid, confirm_title=" gil ")
+
+    assert got["title"] == "GIL"
+    assert got["deleted"]["topic"] == 1 and got["deleted"]["question"] == 1
+    for table, col in [("charter", "topic_id"), ("agenda_item", "topic_id"), ("claim", "topic_id"),
+                       ("session", "topic_id"), ("question", "topic_id"), ("frontier", "topic_id"),
+                       ("discovery", "topic_id"), ("probe_topic", "topic_id"),
+                       ("topic", "id")]:  # fmt: skip
+        assert _sql(ledger, f"SELECT 1 FROM {table} WHERE {col} = ?", tid) == [], table
+    assert ledger.call("topic_list")["topics"][0]["id"] == other
+    assert _sql(ledger, "SELECT id FROM question") == [(far,)]
+    assert _sql(ledger, "SELECT id FROM source") == [(source,)]
+    assert _sql(ledger, "SELECT topic_id, session_id FROM claim") == [(other, None)]
+    assert _sql(ledger, "SELECT id FROM concept") != []
+    assert _sql(ledger, "SELECT session_id, question_id FROM knowledge_evidence") == [(None, None)]
+
+
+@pytest.mark.parametrize(
+    ("topic", "title", "error"),
+    [
+        pytest.param(MISSING, "GIL", "topic_not_found", id="unknown-topic"),
+        pytest.param(None, "Python", "invalid_input", id="wrong-title"),
+        pytest.param("parent", "GIL", "invalid_input", id="has-children"),
+    ],
+)
+def test_topic_delete_refusals_delete_nothing(
+    ledger: Ledger, topic: str | None, title: str, error: str
+) -> None:
+    """Unknown topic, wrong title and a parent with children are refused and nothing is removed."""
+    tid, sid, _ = _chartered(ledger, ["a"])
+    q = _ask(ledger, sid, tid, "dig")
+    ledger.call("child_topic_create", session_id=sid, parent_id=tid, question_id=q)
+    before = {t: ledger.count(t) for t in ("topic", "session", "question", "charter")}
+    target = tid if topic == "parent" else topic or tid
+    got = ledger.call("topic_delete", topic_id=target, confirm_title=title)
+    assert got["error"] == error, got
+    assert "GIL" not in str(got)  # the title is never echoed as a hint
+    assert {t: ledger.count(t) for t in before} == before

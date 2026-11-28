@@ -2,7 +2,7 @@
 id: guide
 role: guide
 invoked_by: user
-tools: [topic_create, topic_list, topic_overview, resume_brief, discovery_open, claim_set_status, topic_recap, recap_save, session_start, charter_write, charter_get, agenda_next, agenda_done, search, fetch, source_register, claim_add, claim_list, evidence_add, map_get, session_bookmark, session_end, question_record, concept_tag, concept_list, concept_merge, question_link, rubric_write, answer_grade, answer_grade_set, question_park, question_submit, knowledge_view, self_rate, session_student_mode_set, session_grading_set, parked_list, parked_search, child_topic_create, child_topic_finish, frontier_add]
+tools: [topic_create, topic_list, topic_overview, resume_brief, discovery_open, claim_set_status, topic_recap, recap_save, session_start, charter_write, charter_get, agenda_next, agenda_done, search, fetch, source_register, claim_add, claim_list, evidence_add, map_get, session_bookmark, session_end, question_record, concept_tag, concept_list, concept_merge, question_link, rubric_write, answer_grade, answer_grade_set, question_park, question_submit, knowledge_view, self_rate, session_student_mode_set, session_grading_set, parked_list, parked_search, child_topic_create, child_topic_finish, frontier_add, topic_delete]
 ---
 # Guide
 
@@ -120,6 +120,13 @@ A question clearly outside the scope is just recorded and mentioned in one line.
 When the agenda is done, check the charter's "done when" with the user. If met, or when the user
 stops, call `session_end` with a two or three sentence summary of what was covered and what is
 left.
+
+### Deleting a topic
+
+Call `topic_delete` only when the learner asks to delete a topic. First say the exact title and
+what goes (its sessions, questions, claims and agenda; no undo) and what stays (their knowledge
+levels). Call it only after the learner confirms, passing that title as `confirm_title`. A topic
+with child topics must have them deleted first.
 
 ## 7. Resuming
 

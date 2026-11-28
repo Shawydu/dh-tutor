@@ -7,6 +7,38 @@ from deepdive.store.ids import new_id
 from deepdive.store.models import Topic, TopicNode, TopicOverview, TopicStats
 from deepdive.store.repos._common import IdRepo
 
+_QUESTIONS = "(SELECT id FROM question WHERE topic_id = :t)"
+_CLAIMS = "(SELECT id FROM claim WHERE topic_id = :t)"
+_ITEMS = "(SELECT id FROM agenda_item WHERE topic_id = :t)"
+_SESSIONS = "(SELECT id FROM session WHERE topic_id = :t)"
+# Rows outside the topic (shared sources, other topics' rows written in its sessions) outlive it:
+# only their session link is cut.
+_UNLINK = [
+    f"UPDATE {table} SET session_id = NULL WHERE session_id IN {_SESSIONS}"
+    for table in ("source", "evidence", "claim", "question", "agenda_item", "charter")
+]
+# Children before parents so foreign keys hold; question_fts goes with `question` (its trigger).
+_DELETES = {
+    "question_edge": f"from_id IN {_QUESTIONS} OR to_id IN {_QUESTIONS}",
+    "question_concept": f"question_id IN {_QUESTIONS}",
+    "rubric": f"question_id IN {_QUESTIONS}",
+    "frontier": f"topic_id = :t OR question_id IN {_QUESTIONS}",
+    "evidence": f"claim_id IN {_CLAIMS}",
+    "claim_concept": f"claim_id IN {_CLAIMS}",
+    "claim": "topic_id = :t",
+    "agenda_item_concept": f"agenda_item_id IN {_ITEMS}",
+    "agenda_item": "topic_id = :t",
+    "question": "topic_id = :t",
+    "agent_session": f"session_id IN {_SESSIONS}",
+    "session_fetched_url": f"session_id IN {_SESSIONS}",
+    "charter": "topic_id = :t",
+    "session": "topic_id = :t",
+    "discovery": "topic_id = :t",
+    "probe_topic": "topic_id = :t",
+    "poc_project": "topic_id = :t",
+    "topic": "id = :t",
+}
+
 
 class TopicRepo(IdRepo[Topic]):
     table = "topic"
@@ -42,6 +74,17 @@ class TopicRepo(IdRepo[Topic]):
                 raise ChildDepthError(str(err)) from err
             raise
         return self.require(topic_id)
+
+    def delete(self, topic_id: UUID) -> dict[str, int]:
+        """Remove the topic and everything it owns; returns the row count per table. Runs in the
+        caller's transaction. The caller checks for child topics."""
+        for sql in _UNLINK:
+            self.conn.execute(sql, {"t": topic_id})
+        counts = {
+            table: self.conn.execute(f"DELETE FROM {table} WHERE {where}", {"t": topic_id}).rowcount
+            for table, where in _DELETES.items()
+        }
+        return {table: n for table, n in counts.items() if n}
 
     def list_all(self) -> list[TopicNode]:
         """Top-level topics (pinned first), each with its children."""
