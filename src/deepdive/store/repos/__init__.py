@@ -2,6 +2,7 @@ from deepdive.store.db import Database
 from deepdive.store.repos.agenda import AgendaRepo
 from deepdive.store.repos.agent_sessions import AgentSessionRepo
 from deepdive.store.repos.charters import CharterRepo
+from deepdive.store.repos.checkpoints import CheckpointRepo
 from deepdive.store.repos.claims import ClaimRepo
 from deepdive.store.repos.concepts import ConceptRepo
 from deepdive.store.repos.discoveries import DiscoveryRepo
@@ -27,6 +28,7 @@ class Store:
         self.agenda = AgendaRepo(db)
         self.agent_sessions = AgentSessionRepo(db)
         self.questions = QuestionRepo(db)
+        self.checkpoints = CheckpointRepo(db)
         self.edges = EdgeRepo(db)
         self.sources = SourceRepo(db)
         self.claims = ClaimRepo(db)

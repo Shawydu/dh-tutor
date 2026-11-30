@@ -158,7 +158,10 @@ class Workspace:
                 "hooks": {
                     # Claude Code's limit sits above the hook's own 8 s cut-off
                     "UserPromptSubmit": [{"hooks": [hook("user-prompt", timeout=10)]}],
-                    "PreToolUse": [{"matcher": "|".join(WEB), "hooks": [hook("pre-tool")]}],
+                    "PreToolUse": [
+                        {"matcher": "|".join(WEB), "hooks": [hook("pre-tool")]},
+                        {"matcher": "Agent", "hooks": [hook("agent-gate")]},
+                    ],
                     # every session_start (also after /clear or /resume) links the Claude session
                     "PostToolUse": [
                         {"matcher": "mcp__deepdive__session_start", "hooks": [hook("post-tool")]}

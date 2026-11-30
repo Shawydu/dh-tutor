@@ -66,6 +66,18 @@ class QuestionRepo(IdRepo[Question]):
         )
         return self.require(question_id)
 
+    def delete(self, question_id: UUID) -> None:
+        """Remove a question that was only ever held (pending) with its rubric, tags and edges.
+        Runs in the caller's transaction."""
+        self.require(question_id)
+        for table, where in (
+            ("question_edge", "from_id = :q OR to_id = :q"),
+            ("question_concept", "question_id = :q"),
+            ("rubric", "question_id = :q"),
+            ("question", "id = :q"),
+        ):
+            self.conn.execute(f"DELETE FROM {table} WHERE {where}", {"q": question_id})
+
     def park(self, question_id: UUID) -> Question:
         return self.set_status(question_id, QuestionStatus.PARKED)
 

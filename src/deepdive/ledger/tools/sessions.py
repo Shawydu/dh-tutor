@@ -1,5 +1,7 @@
 from typing import Any
 
+from deepdive.ledger.checkpoints import Checkpoints
+from deepdive.ledger.context import LedgerContext
 from deepdive.ledger.errors import InvalidInputError
 from deepdive.ledger.limits import Id, Note, Summary
 from deepdive.ledger.tools._common import Tools
@@ -7,6 +9,10 @@ from deepdive.store.enums import SessionStudentMode
 
 
 class SessionTools(Tools):
+    def __init__(self, ctx: LedgerContext, checkpoints: Checkpoints) -> None:
+        super().__init__(ctx)
+        self.checkpoints = checkpoints
+
     async def session_start(self, topic_id: Id) -> dict[str, Any]:
         """Open a session on a topic. Pass the returned id as session_id to the write tools."""
         return self.ctx.store.sessions.start(topic_id, at=self.ctx.now()).model_dump(mode="json")
@@ -39,7 +45,10 @@ class SessionTools(Tools):
         return self.ctx.store.sessions.set_grading(session_id, on).model_dump(mode="json")
 
     async def session_end(self, session_id: Id, summary: Summary) -> dict[str, Any]:
-        """Close the session with a short summary of what happened."""
+        """Close the session with a short summary of what happened. A checkpoint still waiting for
+        the learner is dropped."""
+        self.ctx.store.sessions.require(session_id)
+        self.checkpoints.abandon(session_id)
         return self.ctx.store.sessions.end(session_id, summary, at=self.ctx.now()).model_dump(
             mode="json"
         )

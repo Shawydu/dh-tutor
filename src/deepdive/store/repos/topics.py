@@ -28,6 +28,7 @@ _DELETES = {
     "claim": "topic_id = :t",
     "agenda_item_concept": f"agenda_item_id IN {_ITEMS}",
     "agenda_item": "topic_id = :t",
+    "checkpoint": f"session_id IN {_SESSIONS}",
     "question": "topic_id = :t",
     "agent_session": f"session_id IN {_SESSIONS}",
     "session_fetched_url": f"session_id IN {_SESSIONS}",

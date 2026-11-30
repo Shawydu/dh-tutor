@@ -158,11 +158,11 @@ Five agents share one ledger. Each persona is a plain markdown prompt file, and 
 **Who has the floor when a student asks:**
 
 1. A student asks at a checkpoint, such as after a piece of evidence.
-2. You answer, say "pass to the guide", or skip.
-3. If you answered, your answer is graded against the question's rubric (see the knowledge model).
-4. The guide builds on your answer and corrects misconceptions, or answers itself if you passed.
+2. The engine holds the question and the guide shows it with four options: answer it, pass it to the guide, skip it but keep it for the overnight probe, or drop it. Student mode `both` alternates the students, curious first; the engine refuses a student the engine did not pick.
+3. The engine reads your reply (a number 1-4, or words the classifier maps to one) and records the choice. If you answered, your answer is graded against the question's rubric (see the knowledge model).
+4. The guide builds on your answer and corrects misconceptions, or answers itself if you passed. Skipping keeps the question open for the probe, never parked. Dropping stores nothing.
 
-The skeptic's unresolved challenges and the curious student's tangents are saved as questions. Challenges join the probe's search agenda; tangents become frontier threads.
+The skeptic's unresolved challenges and the curious student's tangents (the ones you keep) are saved as questions. Challenges join the probe's search agenda; tangents become frontier threads.
 
 ## Knowledge model, grading and recaps
 

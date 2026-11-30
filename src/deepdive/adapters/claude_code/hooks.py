@@ -14,6 +14,9 @@ from deepdive import clock
 from deepdive.classify import Classifier, get_classifier
 from deepdive.config import load_config
 from deepdive.knowledge.store import SqliteKnowledgeStore
+from deepdive.ledger.checkpoints import Checkpoints
+from deepdive.ledger.context import LedgerContext
+from deepdive.ledger.grader import Grader
 from deepdive.matcher.matcher import Matcher
 from deepdive.paths import Paths
 from deepdive.store.db import Database
@@ -22,6 +25,7 @@ from deepdive.store.repos import Store
 
 TIMEOUT = 8.0  # seconds; Claude Code's own limit for the hook is set a little higher
 RECENT = 5
+STUDENT_NAMES = {"curious", "skeptic"}
 FALLBACK = "Matcher unavailable. If this message is a question, call question_record."
 
 
@@ -90,6 +94,35 @@ class Hooks:
             self._log("pre-tool", type(exc).__name__)
             return _decision(False, "deepdive could not check the search budget.")
 
+    def agent_gate(self, raw: str) -> str:
+        """The PreToolUse decision for the Agent tool: a student subagent may run only when it is
+        the open checkpoint's student. Other subagents pass; any error lets the call through."""
+        try:
+            payload = json.loads(raw)
+            student = payload.get("tool_input", {}).get("subagent_type")
+            if student not in STUDENT_NAMES:
+                return _decision(True, "not a student")
+            with Database(self.paths.db) as db:
+                db.migrate()
+                store = Store(db)
+                link = store.agent_sessions.get(UUID(payload["session_id"]))
+                session = store.sessions.get(link.session_id) if link else None
+                if session is None or session.ended_at is not None:
+                    return _decision(True, "no open deepdive session")
+                checkpoint = store.checkpoints.waiting(session.id)
+                if checkpoint is None or checkpoint.question_id is not None:
+                    return _decision(
+                        False, "No student checkpoint is open: agenda_done opens it (section 9)."
+                    )
+                if checkpoint.student != student:
+                    return _decision(
+                        False, f"The engine picked the {checkpoint.student} student for this one."
+                    )
+            return _decision(True, "the picked student")
+        except Exception as exc:
+            self._log("agent-gate", type(exc).__name__)
+            return _decision(True, "deepdive could not check the checkpoint")
+
     def post_tool(self, raw: str) -> str:
         """PostToolUse for session_start: link Claude's session to the engine session it opened."""
         try:
@@ -126,10 +159,17 @@ class Hooks:
             attached.append(True)
             config = load_config(self.paths.config)
             classifier = self.classifier or get_classifier(config, live_session=True)
-            result = Matcher(store, classifier, config, SqliteKnowledgeStore(db)).match(
-                prompt, session.topic_id, QuestionAsker.USER, session.id
-            )
+            knowledge = SqliteKnowledgeStore(db)
+            matcher = Matcher(store, classifier, config, knowledge)
+            ctx = LedgerContext(db=db, paths=self.paths)
+            grader = Grader(ctx, config.classifier.auto_threshold, classifier)
+            reply = Checkpoints(ctx, grader, matcher, classifier).read_reply(session.id, prompt)
+            if reply and reply[1]:  # the learner's pick or answer: not a question to match
+                return _context(reply[0])
+            result = matcher.match(prompt, session.topic_id, QuestionAsker.USER, session.id)
         context = result.render_context()
+        if reply:
+            context = f"{reply[0]}\n{context}"
         return json.dumps(
             {
                 "hookSpecificOutput": {

@@ -12,6 +12,8 @@ from deepdive.store.db import Database
 from deepdive.store.enums import (
     AgendaItemStatus,
     CharterDriver,
+    CheckpointChoice,
+    CheckpointStudent,
     ClaimStatus,
     DiscoveryEffect,
     DiscoveryTargetType,
@@ -55,6 +57,7 @@ DESIGN_TABLES = {
     "claim_concept",  # 0010
     "session_fetched_url",  # 0016
     "agenda_item_concept",  # 0017
+    "checkpoint",  # 0018
 }
 # every column that holds a closed set of values, and the lookup table it references
 ENUM_COLUMNS = [
@@ -72,6 +75,8 @@ ENUM_COLUMNS = [
     ("knowledge_evidence", "grade", "knowledge_evidence_grade"),
     ("session", "student_mode", "session_student_mode"),
     ("charter", "driver", "charter_driver"),
+    ("checkpoint", "student", "checkpoint_student"),
+    ("checkpoint", "choice", "checkpoint_choice"),
 ]
 
 
@@ -153,6 +158,7 @@ def test_migrate_twice_is_a_no_op(tmp_path: Path) -> None:
             "0015_session_searches_used",
             "0016_session_fetched_url",
             "0017_agenda_item_concept",
+            "0018_checkpoint",
         ]
         assert db.migrate() == []
         assert db.conn.execute("SELECT version, name FROM schema_migrations").fetchall() == [
@@ -173,6 +179,7 @@ def test_migrate_twice_is_a_no_op(tmp_path: Path) -> None:
             (15, "0015_session_searches_used"),
             (16, "0016_session_fetched_url"),
             (17, "0017_agenda_item_concept"),
+            (18, "0018_checkpoint"),
         ]
 
 
@@ -493,7 +500,8 @@ def test_enum_tables_match_the_python_enums(db: Database) -> None:
         TopicStatus, AgendaItemStatus, QuestionAsker, QuestionStatus, QuestionEdgeRelation,
         ClaimStatus, EvidenceStance, ProbeRunStatus, DiscoveryEffect, DiscoveryTargetType,
         KnowledgeEvidenceKind,
-        KnowledgeEvidenceGrade, SessionStudentMode, CharterDriver,
+        KnowledgeEvidenceGrade, SessionStudentMode, CharterDriver, CheckpointStudent,
+        CheckpointChoice,
     ):  # fmt: skip
         table = "".join("_" + c.lower() if c.isupper() else c for c in enum.__name__).lstrip("_")
         values = {v for (v,) in db.conn.execute(f"SELECT value FROM {table}")}

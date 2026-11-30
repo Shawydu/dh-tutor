@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 import pytest
 from fakes import FakeClassifier
@@ -12,6 +13,7 @@ from deepdive.knowledge.store import KnowledgeEvidence, SqliteKnowledgeStore
 from deepdive.ledger.server import create_server
 from deepdive.paths import Paths
 from deepdive.store.db import Database
+from deepdive.store.enums import QuestionAsker
 from deepdive.store.repos import Store
 
 KEY_POINTS = ["one thread runs bytecode at a time"]
@@ -32,11 +34,19 @@ def _question(
     ledger: Ledger, asker: str = "curious", concepts: list[str] | None = None
 ) -> tuple[str, str, str]:
     tid, sid = _session(ledger)
-    q = ledger.call(
-        "question_record", session_id=sid, topic_id=tid, asker=asker, text="why a GIL?",
+    with Database(ledger.paths.db) as db:  # students' questions only enter through a checkpoint
+        qid = str(
+            Store(db)
+            .questions.add(
+                UUID(tid), QuestionAsker(asker), "why a GIL?", "why a GIL?", session_id=UUID(sid)
+            )
+            .id
+        )
+    ledger.call(
+        "concept_tag", question_id=qid, session_id=sid,
         concepts=["GIL", "lock"] if concepts is None else concepts,
     )  # fmt: skip
-    return tid, sid, q["id"]
+    return tid, sid, qid
 
 
 def _evidence(ledger: Ledger) -> dict[str, list[KnowledgeEvidence]]:

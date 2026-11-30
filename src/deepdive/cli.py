@@ -78,6 +78,14 @@ def hook_pre_tool() -> None:
     typer.echo(Hooks(Paths.from_env()).pre_tool(sys.stdin.read()))
 
 
+@hook_app.command("agent-gate")
+def hook_agent_gate() -> None:
+    """PreToolUse for the Agent tool: only the open checkpoint's student may be called."""
+    from deepdive.adapters.claude_code.hooks import Hooks
+
+    typer.echo(Hooks(Paths.from_env()).agent_gate(sys.stdin.read()))
+
+
 @hook_app.command("post-tool")
 def hook_post_tool() -> None:
     """PostToolUse for session_start: attach the Claude session to the new engine session."""

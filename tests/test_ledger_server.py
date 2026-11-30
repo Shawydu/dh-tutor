@@ -35,6 +35,7 @@ TOOLS = {
     "question_get", "question_answer", "parked_list",
     "rubric_write", "answer_grade", "answer_grade_set",
     "question_record", "question_park", "parked_search", "question_submit", "question_link",
+    "checkpoint_open", "checkpoint_ask", "checkpoint_choose",
     "child_topic_create", "child_topic_finish", "frontier_add",
     "search", "fetch",
 }  # fmt: skip
@@ -743,10 +744,10 @@ def test_question_submit_matches_and_links(tmp_path: Path) -> None:
     assert "repeat" in again["context"] or "repeated" in again["context"]
     assert ledger.count("question_edge") == 1
     assert ledger.count("question_edge WHERE created_at IS NOT NULL") == 1  # the matcher timed it
-    dup = ledger.call(
+    student = ledger.call(
         "question_submit", session_id=sid, topic_id=tid, asker="curious", text="the GIL, again?"
     )
-    assert (dup["kind"], dup["question_id"]) == ("duplicate", None)
+    assert student["error"] == "invalid_input"  # a student's question goes through checkpoint_ask
     assert ledger.count("question") == 2
     link = ledger.call(
         "question_link", session_id=sid, from_id=again["question_id"],

@@ -15,6 +15,8 @@ from pydantic import AwareDatetime, BaseModel, Field, field_validator
 from deepdive.store.enums import (
     AgendaItemStatus,
     CharterDriver,
+    CheckpointChoice,
+    CheckpointStudent,
     ClaimStatus,
     DiscoveryEffect,
     DiscoveryTargetType,
@@ -125,6 +127,16 @@ class Question(BaseModel):
     clean_text: str
     status: QuestionStatus
     answer_summary: str | None
+
+
+class Checkpoint(BaseModel):
+    id: UUID
+    session_id: UUID
+    student: CheckpointStudent
+    question_id: UUID | None
+    choice: CheckpointChoice | None
+    opened_at: AwareDatetime
+    chosen_at: AwareDatetime | None
 
 
 class QuestionEdge(BaseModel):

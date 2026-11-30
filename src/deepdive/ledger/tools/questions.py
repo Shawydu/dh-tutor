@@ -4,7 +4,7 @@ from deepdive.ledger.context import LedgerContext
 from deepdive.ledger.errors import InvalidInputError
 from deepdive.ledger.limits import Concepts, Id, Summary, Text
 from deepdive.ledger.tools._common import Tools
-from deepdive.matcher.matcher import Matcher, clean_text
+from deepdive.matcher.matcher import STUDENTS, Matcher, clean_text
 from deepdive.store.enums import QuestionAsker, QuestionEdgeRelation, QuestionStatus
 from deepdive.store.errors import QuestionNotFoundError
 
@@ -13,6 +13,11 @@ class QuestionTools(Tools):
     def __init__(self, ctx: LedgerContext, matcher: Matcher) -> None:
         super().__init__(ctx)
         self.matcher = matcher
+
+    @staticmethod
+    def _refuse_student(asker: QuestionAsker) -> None:
+        if asker in STUDENTS:
+            raise InvalidInputError("a student's question goes through checkpoint_ask")
 
     async def question_get(self, question_id: Id) -> dict[str, Any]:
         """One question: asker, text, status and answer summary."""
@@ -30,7 +35,8 @@ class QuestionTools(Tools):
         concepts: Concepts | None = None,
     ) -> dict[str, Any]:
         """Store a question as asked (open), tagged with 1-4 concept names. No matching: the clean
-        text is the trimmed text."""
+        text is the trimmed text. A student's question goes through checkpoint_ask instead."""
+        self._refuse_student(asker)
         if self.ctx.store.sessions.require(session_id).topic_id != topic_id:
             raise InvalidInputError("topic_id must be the session's topic")
         clean = clean_text(text)
@@ -51,8 +57,9 @@ class QuestionTools(Tools):
 
         kind is matched, duplicate (a student repeat: drop it, nothing stored) or not_a_question
         (nothing stored). With needs_judgement, classify the related candidates yourself and
-        record each with question_link.
+        record each with question_link. A student's question goes through checkpoint_ask instead.
         """
+        self._refuse_student(asker)
         if self.ctx.store.sessions.require(session_id).topic_id != topic_id:
             raise InvalidInputError("topic_id must be the session's topic")
         if not text.strip():

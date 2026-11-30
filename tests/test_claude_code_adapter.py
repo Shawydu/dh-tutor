@@ -38,7 +38,11 @@ def test_init_writes_the_locked_down_workspace(tmp_path: Path) -> None:
             {
                 "matcher": "WebSearch|WebFetch",
                 "hooks": [{"type": "command", "command": f"{run} pre-tool"}],
-            }
+            },
+            {
+                "matcher": "Agent",
+                "hooks": [{"type": "command", "command": f"{run} agent-gate"}],
+            },
         ],
         "PostToolUse": [
             {

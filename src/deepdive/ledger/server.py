@@ -15,10 +15,13 @@ from deepdive import clock
 from deepdive.classify import Classifier, get_classifier
 from deepdive.config import Secrets, load_config
 from deepdive.domain_packs import load_pack
+from deepdive.ledger.checkpoints import Checkpoints
 from deepdive.ledger.context import LedgerContext, ProbeScope
 from deepdive.ledger.errors import InvalidInputError
+from deepdive.ledger.grader import Grader
 from deepdive.ledger.tools.agenda import AgendaTools
 from deepdive.ledger.tools.charters import CharterTools
+from deepdive.ledger.tools.checkpoints import CheckpointTools
 from deepdive.ledger.tools.claims import ClaimTools
 from deepdive.ledger.tools.concepts import ConceptTools
 from deepdive.ledger.tools.digest import DigestTools
@@ -134,15 +137,18 @@ def create_server(
         return server
     live = classifier or get_classifier(config, live_session=True)
     matcher = Matcher(ctx.store, live, config, ctx.knowledge)
+    grader = Grader(ctx, config.classifier.auto_threshold, live)
+    checkpoints = Checkpoints(ctx, grader, matcher, live)
     for tools in (
         TopicTools(ctx),
         CharterTools(ctx),
-        SessionTools(ctx),
-        AgendaTools(ctx),
+        SessionTools(ctx, checkpoints),
+        AgendaTools(ctx, checkpoints),
+        CheckpointTools(ctx, checkpoints),
         ClaimTools(ctx, pack),
         ConceptTools(ctx),
         QuestionTools(ctx, matcher),
-        GradingTools(ctx, config, live),
+        GradingTools(ctx, grader),
         KnowledgeTools(ctx),
         RecapTools(ctx),
         DigestTools(ctx, config),

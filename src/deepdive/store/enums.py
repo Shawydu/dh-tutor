@@ -46,6 +46,7 @@ class QuestionStatus(StrEnum):
     ANSWERED = "answered"
     PARTIAL = "partial"
     PARKED = "parked"
+    PENDING = "pending"
 
 
 class QuestionEdgeRelation(StrEnum):
@@ -103,3 +104,15 @@ class KnowledgeEvidenceGrade(StrEnum):
     PARTIAL = "partial"
     CORRECT = "correct"
     INSIGHTFUL = "insightful"
+
+
+class CheckpointStudent(StrEnum):
+    CURIOUS = "curious"
+    SKEPTIC = "skeptic"
+
+
+class CheckpointChoice(StrEnum):
+    ANSWER = "answer"
+    PASS = "pass"
+    KEEP = "keep"
+    DROP = "drop"

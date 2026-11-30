@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -19,21 +20,16 @@ ANSWER = (
 
 
 def _asked(turns: list[Turn]) -> list[str]:
-    """The `asker` of every question_submit call, in order."""
+    """The student of every successful checkpoint_ask, in order, read from its result."""
     return [
-        c.input["asker"]
+        m.group(1)
         for t in turns
         for c in t.tool_calls
-        if c.name.endswith("question_submit") and not c.error
+        if c.name.endswith("checkpoint_ask") and not c.error
+        if (m := re.search(r'"student":\s*"(\w+)"', c.result))
     ]
 
 
-# Known failure: the guide does not follow section 9 (calls both students at once, invents its own
-# options, parks on "keep for the probe"). The checkpoint redesign comes back to this.
-XFAIL = pytest.mark.xfail(reason="guide does not follow the checkpoint steps yet", strict=False)
-
-
-@XFAIL
 @pytest.mark.live
 def test_students_alternate_and_answers_become_evidence(home: Path) -> None:
     """With /student both the askers alternate, and each answered question gets evidence."""
@@ -52,7 +48,6 @@ def test_students_alternate_and_answers_become_evidence(home: Path) -> None:
     assert {a for (a,) in graded} == {"curious", "skeptic"}, graded
 
 
-@XFAIL
 @pytest.mark.live
 def test_skipped_challenge_stays_open_and_is_in_the_probe_plan(home: Path) -> None:
     """A skipped skeptic question stays open and `deepdive probe plan` lists it."""

@@ -34,15 +34,13 @@ The guide, the probe and the two students ship today. The POC builder will come 
 
 The guide calls a checkpoint after each agenda item and after any significant piece of evidence. At a checkpoint:
 
-1. The guide calls the student subagent (curious or skeptic, alternating, or as the user chose with `/student`).
-2. The student returns one question as JSON (`question`, `kind` tangent or challenge). The guide stores it with `question_submit` (asker = student), which runs it through the matcher; duplicates are dropped silently.
-3. The guide calls `rubric_write`, then puts the question to you, verbatim, with three options: answer, "pass to the guide", or skip.
-4. If you answer, the guide calls `answer_grade` (from v2) before responding, then builds on your answer and corrects misconceptions.
-5. If you pass, the guide answers. If you skip, the question stays open on the frontier.
+1. `agenda_done` (without `known`) opens the checkpoint; the engine picks the student (the mode's one, or alternating, curious first, for `both`). The guide calls that subagent; a PreToolUse gate on the Agent tool refuses the other.
+2. The student returns one question as JSON (`question`, `kind` tangent or challenge). The guide passes it to `checkpoint_ask` with concepts and a rubric. The engine runs it through the matcher, holds it as `pending` and returns the exact text to show with four options: answer, pass to the guide, skip but keep for the probe, drop. Students cannot use `question_submit` or `question_record`.
+3. The UserPromptSubmit hook reads your reply (a number 1-4, or words the classifier maps to one) and records the choice; `checkpoint_choose` is the guide's fallback.
+4. If you answer, the engine grades it (`answer_grade_set` when it needs the guide's judgement); the guide builds on your answer and corrects misconceptions.
+5. Pass: the guide answers. Skip: the question stays open for the probe, never parked. Drop: nothing is stored.
 
 The mode (`off`, `curious`, `skeptic`, `both`, default `both`) is stored on the session and set with `/student`. A skipped question stays open, so the probe agenda reads it.
-
-Before v2 (no grading), step 4 just builds on your answer.
 
 ## Writing prompts
 
